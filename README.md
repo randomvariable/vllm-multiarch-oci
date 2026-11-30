@@ -17,18 +17,34 @@ The image is built from pinned fork revisions rather than from upstream branches
 
 | Component | Change | Included as |
 | --- | --- | --- |
-| vLLM `3c2529b7985f` | [vllm-project/vllm#68445](https://github.com/vllm-project/vllm/pull/68445) Bounded shared-memory broadcast waits | Merged into the pinned revision (3 commits) |
-| vLLM `3c2529b7985f` | b12x GB10 integration ported from local-inference-lab karmic-kraken (no upstream pull request) | Merged into the pinned revision (1 commits) |
-| vLLM `3c2529b7985f` | DeepSeek V4.1 Engram tables served from checkpoint files (no upstream pull request) | Merged into the pinned revision (1 commits) |
-| vLLM `3c2529b7985f` | b12x call sites moved to local-inference-lab FlashInfer APIs (no upstream pull request) | Merged into the pinned revision (1 commits) |
-| vLLM `3c2529b7985f` | Qwen4Exp b12x modules import their config from transformers (no upstream pull request) | Merged into the pinned revision (1 commits) |
-| vLLM `3c2529b7985f` | Request-boundary recurrent checkpoints for Qwen3.8-Flash-Next (no upstream pull request) | Merged into the pinned revision (1 commits) |
-| vLLM `3c2529b7985f` | GB10 decode context parallelism for DeepSeek V4.1 (no upstream pull request) | Merged into the pinned revision (4 commits) |
-| vLLM `3c2529b7985f` | Opt-in RoCEnante DCP gather and reduce-scatter (no upstream pull request) | Merged into the pinned revision (1 commits) |
-| vLLM `3c2529b7985f` | Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute (no upstream pull request) | Applied at build time by `third_party/vllm_flash_attn_cute_namespace.patch` |
-| FlashInfer `46932c8f0c14` | GB10 DSV4.1 decode split policy and NVFP4 CSF scale defaults (no upstream pull request) | Merged into the pinned revision (2 commits) |
-| FlashInfer `46932c8f0c14` | C S3-FIFO host row cache for disk PLE/Engram tables (no upstream pull request) | Merged into the pinned revision (12 commits) |
-| FlashInfer `46932c8f0c14` | SM12x packed sparse attention partial outputs (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | [vllm-project/vllm#68445](https://github.com/vllm-project/vllm/pull/68445) Bounded shared-memory broadcast waits | Merged into the pinned revision (3 commits) |
+| vLLM `aeba3908c660` | b12x GB10 integration ported from local-inference-lab karmic-kraken (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | DeepSeek V4.1 Engram tables served from checkpoint files (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | b12x call sites moved to local-inference-lab FlashInfer APIs (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Qwen4Exp b12x modules import their config from transformers (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Request-boundary recurrent checkpoints for Qwen3.8-Flash-Next (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | GB10 decode context parallelism for DeepSeek V4.1 (no upstream pull request) | Merged into the pinned revision (3 commits) |
+| vLLM `aeba3908c660` | Opt-in RoCEnante DCP gather and reduce-scatter (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | LIL prefill interleaving and compute-share policy (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | LIL b12x serving stack for DeepSeek-V4.1 and Qwen3.8 on GB10 (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Qwen3.8-Flash-Next on the extensible KV cache with MTP (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | MXFP8 warmup through the serving apply_weights path (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Causal-conv1d hoist and GDN spec-decode metadata fastpaths (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | DeepSeek V4.1 MXFP4-CSF on multi-node GB10 (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Adaptive V4.1 decode rows on SM12x (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Bound unsharded profile gather scratch (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Skip the profile-run split limit under expandable segments (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Legacy b12x GEMM warmup for adaptive verification (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | YaRN MTP draft takes the target's max_model_len when its cache covers it (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| vLLM `aeba3908c660` | Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute (no upstream pull request) | Applied at build time by `third_party/vllm_flash_attn_cute_namespace.patch` |
+| FlashInfer `acee7f5af539` | SM110/SM12x trtllm_utils AOT build (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| FlashInfer `acee7f5af539` | Activation layout from the composite plan's capacity variant (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| FlashInfer `acee7f5af539` | GB10 DSV4.1 decode split policy and NVFP4 CSF scale defaults (no upstream pull request) | Merged into the pinned revision (2 commits) |
+| FlashInfer `acee7f5af539` | C S3-FIFO host row cache for disk PLE/Engram tables (no upstream pull request) | Merged into the pinned revision (12 commits) |
+| FlashInfer `acee7f5af539` | SM12x packed sparse attention partial outputs (no upstream pull request) | Merged into the pinned revision (1 commits) |
+| FlashInfer `acee7f5af539` | [local-inference-lab/flashinfer#191](https://github.com/local-inference-lab/flashinfer/pull/191) W4A8 inline 1-bit CSF staging and register-direct decode | Merged into the pinned revision (1 commits) |
+| FlashInfer `acee7f5af539` | [local-inference-lab/flashinfer#193](https://github.com/local-inference-lab/flashinfer/pull/193) SM121 TC-GEMV, DSMEM split-K, router split-K and W4A8 PDL | Merged into the pinned revision (2 commits) |
+| FlashInfer `acee7f5af539` | Autotuning race batches bounded by live device bytes (no upstream pull request) | Merged into the pinned revision (1 commits) |
 <!-- included-changes:end -->
 
 The retained NVFP4-CSF loader converts checkpoint scale streams to FlashInfer's

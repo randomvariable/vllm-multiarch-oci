@@ -2,7 +2,7 @@
   "flashinfer_ref": "refs/heads/cycle/monstrous-moonshine",
   "lil_runtime_ref": "refs/heads/main",
   "name": "vllmb12x",
-  "source_ref": "refs/heads/feat/ds41-dcp-rocenante",
+  "source_ref": "refs/heads/cycle/monstrous-moonshine",
   "sources": {
     "cutlass": {
       "commit": "e6233cbac5d7c7a865c19c91cd684ceece19513c",
@@ -20,7 +20,7 @@
       "remote": "https://github.com/brandonmmusic-max/exllamav3.git"
     },
     "flashinfer": {
-      "commit": "46932c8f0c14edfc4ff6a767206e25c8d9dbe529",
+      "commit": "acee7f5af5393e1a2be7cffac57850a91eeb1208",
       "recursive_init_submodules": true,
       "remote": "https://github.com/randomvariable/flashinfer.git"
     },
@@ -68,7 +68,7 @@
     },
     "vllm": {
       "cargo_vendor": true,
-      "commit": "3c2529b7985f77f8d85d454df70c8ececf96ca9c",
+      "commit": "aeba3908c660ebcbefac2fcc5704681e4babefa8",
       "recursive_init_submodules": true,
       "remote": "https://github.com/randomvariable/vllm.git"
     },
@@ -93,7 +93,7 @@
       "remote": "https://github.com/vllm-project/flash-attention.git"
     },
     "vllm_cmake_flashkda": {
-      "commit": "9d9e928edc42475a67a523dd37814540d105f51c",
+      "commit": "a32181e2efebb75d500912a53a98b8b2a6866e03",
       "recursive_init_submodules": true,
       "remote": "https://github.com/vllm-project/FlashKDA.git"
     },
@@ -123,5 +123,5 @@
       "remote": "https://github.com/mlc-ai/xgrammar.git"
     }
   },
-  "vllm_base_version": "0.33.0"
+  "vllm_base_version": "0.34.1"
 }
