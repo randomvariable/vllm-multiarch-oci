@@ -15,7 +15,7 @@ import { parse as parseYaml } from "yaml";
 
 import { buildRoute, publishBuildPages, publishDeploymentData } from "../scripts/build-data.mjs";
 import { assemble, pins, verifyPublished } from "../scripts/prepare-pyodide.mjs";
-import { assertNoPrivateReference, validateRecord, validateReleases } from "../scripts/resolve-releases.mjs";
+import { assertNoPrivateReference, toRecord, validateRecord, validateReleases } from "../scripts/resolve-releases.mjs";
 import { dockerInvocation, recipeInventory, validateConfigs, validateOptions, validateRecord as validateConfigRecord } from "../scripts/resolve-configs.mjs";
 
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -80,6 +80,37 @@ test("a malformed release record fails and names its tag", () => {
   const duplicated = structuredClone(fixture("releases.json"));
   duplicated.releases[1] = { ...duplicated.releases[0] };
   assert.throws(() => validateReleases(duplicated, "releases.json"), /duplicate release tag/);
+});
+
+test("a release body names its kernel library by the row it carries", () => {
+  const pinned = { lilRuntime: "a".repeat(40) };
+  const release = (rows) => ({
+    tag_name: "v20261015.2",
+    published_at: "2026-10-15T18:10:25Z",
+    html_url: "https://github.com/randomvariable/vllm-multiarch-oci/releases/tag/v20261015.2",
+    body: [
+      "| Field | Value |",
+      "| --- | --- |",
+      `| Digest | \`sha256:${"b".repeat(64)}\` |`,
+      "| Publication tag | `ghcr.io/randomvariable/vllm-b12x-multi:vllmb12x-cycle-karmic-kraken-c28e1b08e1b6-8289e29a5a99-20261015-n87` |",
+      `| vLLM | \`${"c".repeat(40)}\` |`,
+      ...rows,
+      `| Builder | \`${"e".repeat(40)}\` |`,
+    ].join("\n"),
+  });
+  const flashinfer = `| FlashInfer | \`${"d".repeat(40)}\` |`;
+  const b12x = `| B12X | \`${"f".repeat(40)}\` |`;
+  // Builds since v20261015.2 pin the FlashInfer fork that carries b12x.
+  const current = toRecord(release([flashinfer]), pinned);
+  assert.equal(current.kernel_library, "FlashInfer");
+  assert.equal(current.kernel_library_commit, "d".repeat(40));
+  // Builds up to v20261003.1 pinned a standalone B12X.
+  const older = toRecord(release([b12x]), pinned);
+  assert.equal(older.kernel_library, "B12X");
+  assert.equal(older.kernel_library_commit, "f".repeat(40));
+  for (const rows of [[], [flashinfer, b12x]]) {
+    assert.throws(() => toRecord(release(rows), pinned), /exactly one of the FlashInfer or B12X rows, found/);
+  }
 });
 
 test("an internal registry reference fails the build in every generated artefact", async () => {

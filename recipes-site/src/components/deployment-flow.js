@@ -317,7 +317,8 @@ class DeploymentFlow {
         highlights: [],
         url: null,
         vllm_commit: null,
-        b12x_commit: null,
+        kernel_library: null,
+        kernel_library_commit: null,
         lil_runtime_commit: null,
         builder_commit: null,
         nightlyOnly: true,
@@ -375,7 +376,8 @@ class DeploymentFlow {
     const driver = element("p", "build-pins");
     for (const [label, value] of [
       ["vLLM", chosen.vllm_commit],
-      ["B12X", chosen.b12x_commit],
+      // A nightly carries no release body; current builds pin FlashInfer.
+      [chosen.kernel_library || "FlashInfer", chosen.kernel_library_commit],
       ["runtime data", chosen.lil_runtime_commit],
       ["builder", chosen.builder_commit],
     ]) {
