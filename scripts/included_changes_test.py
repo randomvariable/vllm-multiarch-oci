@@ -35,6 +35,18 @@ class IncludedChangesTest(unittest.TestCase):
             self.assertIn(f"records {name} branch", str(raised.exception))
             self.assertIn(lock[key], str(raised.exception))
 
+    def test_validate_rejects_markup_the_site_mdx_cannot_parse(self):
+        lock = LEDGER.load_lock()
+        manifest = json.loads(Path(LEDGER.MANIFEST).read_text())
+        change = next(c for c in manifest["components"][0]["changes"] if c["inclusion"] == "branch")
+        for prose in ("publishes only <key>.o", "a {placeholder} value"):
+            change["note"] = prose
+            with self.assertRaises(RuntimeError) as raised:
+                LEDGER.validate(manifest, lock)
+            self.assertIn("outside a `code span`", str(raised.exception))
+        change["note"] = "publishes only `<key>.o` and `{placeholder}`"
+        LEDGER.validate(manifest, lock)
+
     def ledger_branch(self, name: str) -> str:
         manifest = json.loads(Path(LEDGER.MANIFEST).read_text())
         return next(c["branch"] for c in manifest["components"] if c["name"] == name)

@@ -145,7 +145,7 @@
           "title": "b12x winner artifacts transferred as the object file alone",
           "inclusion": "branch",
           "commits": 1,
-          "note": "Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only <key>.o since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a .json manifest no rank writes."
+          "note": "Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only `<key>.o` since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a `.json` manifest no rank writes."
         },
         {
           "pull_request": null,

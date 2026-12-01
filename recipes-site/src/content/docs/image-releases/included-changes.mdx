@@ -73,7 +73,7 @@ Pinned at [`1d9734f406a4`](https://github.com/randomvariable/vllm/commit/1d9734f
   - A target served past its checkpoint context through a YaRN hf_overrides shares those rope parameters with its MTP draft (#58080) while max_position_embeddings stays target-only (#63909), so the draft kept the checkpoint's length and draft-prefill capture failed QSA's sequence limit. A shared-position YaRN draft now takes the target's length when original x factor covers it.
 - **b12x winner artifacts transferred as the object file alone** — no upstream pull request
   - Merged into the pinned revision (1 commits).
-  - Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only <key>.o since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a .json manifest no rank writes.
+  - Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only `<key>.o` since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a `.json` manifest no rank writes.
 - **Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute** — no upstream pull request
   - Applied at build time by `third_party/vllm_flash_attn_cute_namespace.patch`.
   - Packaging repair for this builder's symlink install path, which skips the import rewrite the upstream CMake copy performs. It carries no upstream change.
