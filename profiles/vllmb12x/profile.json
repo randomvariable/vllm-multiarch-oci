@@ -20,7 +20,7 @@
       "remote": "https://github.com/brandonmmusic-max/exllamav3.git"
     },
     "flashinfer": {
-      "commit": "acee7f5af5393e1a2be7cffac57850a91eeb1208",
+      "commit": "33d8076dbeab09a2d79c7a08b64935a7c4f28eee",
       "recursive_init_submodules": true,
       "remote": "https://github.com/randomvariable/flashinfer.git"
     },
@@ -68,7 +68,7 @@
     },
     "vllm": {
       "cargo_vendor": true,
-      "commit": "aeba3908c660ebcbefac2fcc5704681e4babefa8",
+      "commit": "1d9734f406a40d9715de34849717b158e36eb2be",
       "recursive_init_submodules": true,
       "remote": "https://github.com/randomvariable/vllm.git"
     },

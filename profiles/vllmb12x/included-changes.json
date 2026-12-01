@@ -142,6 +142,13 @@
         },
         {
           "pull_request": null,
+          "title": "b12x winner artifacts transferred as the object file alone",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only <key>.o since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a .json manifest no rank writes."
+        },
+        {
+          "pull_request": null,
           "title": "Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute",
           "inclusion": "patch",
           "patch": "third_party/vllm_flash_attn_cute_namespace.patch",
@@ -211,6 +218,13 @@
           "inclusion": "branch",
           "commits": 1,
           "note": "Restores the race memory budget that local-inference-lab/flashinfer 827ffc27b dropped when it pipelined preparation: a batch stops admitting candidates once its live bytes, champion included, exceed race_budget or half the free device memory at race start. Without it the w4a16 moe.decode race held up to 32 materialised candidates and ran a 95 GiB RTX PRO 6000 out of memory after the 72 GiB model loaded."
+        },
+        {
+          "pull_request": null,
+          "title": "Object-only peer artifact cache",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "local-inference-lab/flashinfer 827ffc27b removed cache_integrity.valid_object with the object manifests but left preparation/artifacts.py importing it, so importing the peer cache raised ImportError and vLLM disabled the cross-rank winner exchange on every multi-rank group. An artifact is now the compiler's object file alone, matching the compiler's own cache rule."
         }
       ]
     }

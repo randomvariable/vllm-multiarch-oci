@@ -12,7 +12,7 @@ A change reaches the build in one of two ways. It is either already merged into 
 {/* included-changes:start */}
 ## vLLM
 
-Pinned at [`aeba3908c660`](https://github.com/randomvariable/vllm/commit/aeba3908c660ebcbefac2fcc5704681e4babefa8), branched from [`vllm-project/vllm`](https://github.com/vllm-project/vllm) `main`.
+Pinned at [`1d9734f406a4`](https://github.com/randomvariable/vllm/commit/1d9734f406a40d9715de34849717b158e36eb2be), branched from [`vllm-project/vllm`](https://github.com/vllm-project/vllm) `main`.
 
 - **[vllm-project/vllm#68445](https://github.com/vllm-project/vllm/pull/68445)** — Bounded shared-memory broadcast waits
   - Merged into the pinned revision (3 commits).
@@ -71,13 +71,16 @@ Pinned at [`aeba3908c660`](https://github.com/randomvariable/vllm/commit/aeba390
 - **YaRN MTP draft takes the target's max_model_len when its cache covers it** — no upstream pull request
   - Merged into the pinned revision (1 commits).
   - A target served past its checkpoint context through a YaRN hf_overrides shares those rope parameters with its MTP draft (#58080) while max_position_embeddings stays target-only (#63909), so the draft kept the checkpoint's length and draft-prefill capture failed QSA's sequence limit. A shared-position YaRN draft now takes the target's length when original x factor covers it.
+- **b12x winner artifacts transferred as the object file alone** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only <key>.o since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a .json manifest no rank writes.
 - **Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute** — no upstream pull request
   - Applied at build time by `third_party/vllm_flash_attn_cute_namespace.patch`.
   - Packaging repair for this builder's symlink install path, which skips the import rewrite the upstream CMake copy performs. It carries no upstream change.
 
 ## FlashInfer
 
-Pinned at [`acee7f5af539`](https://github.com/randomvariable/flashinfer/commit/acee7f5af5393e1a2be7cffac57850a91eeb1208), branched from [`local-inference-lab/flashinfer`](https://github.com/local-inference-lab/flashinfer) `main`.
+Pinned at [`33d8076dbeab`](https://github.com/randomvariable/flashinfer/commit/33d8076dbeab09a2d79c7a08b64935a7c4f28eee), branched from [`local-inference-lab/flashinfer`](https://github.com/local-inference-lab/flashinfer) `main`.
 
 - **SM110/SM12x trtllm_utils AOT build** — no upstream pull request
   - Merged into the pinned revision (1 commits).
@@ -103,6 +106,9 @@ Pinned at [`acee7f5af539`](https://github.com/randomvariable/flashinfer/commit/a
 - **Autotuning race batches bounded by live device bytes** — no upstream pull request
   - Merged into the pinned revision (1 commits).
   - Restores the race memory budget that local-inference-lab/flashinfer 827ffc27b dropped when it pipelined preparation: a batch stops admitting candidates once its live bytes, champion included, exceed race_budget or half the free device memory at race start. Without it the w4a16 moe.decode race held up to 32 materialised candidates and ran a 95 GiB RTX PRO 6000 out of memory after the 72 GiB model loaded.
+- **Object-only peer artifact cache** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - local-inference-lab/flashinfer 827ffc27b removed cache_integrity.valid_object with the object manifests but left preparation/artifacts.py importing it, so importing the peer cache raised ImportError and vLLM disabled the cross-rank winner exchange on every multi-rank group. An artifact is now the compiler's object file alone, matching the compiler's own cache rule.
 {/* included-changes:end */}
 
 ## Keeping this list honest

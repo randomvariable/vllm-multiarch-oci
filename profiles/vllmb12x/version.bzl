@@ -10,6 +10,6 @@ manifest, so identical inputs rebuild the same version; recompute it with
 `scripts/refresh-vllmb12x.py --dry-run`.
 """
 
-VLLM_BUILD_VERSION = "0.34.1+monstrous.moonshine.aeba3908c660.acee7f5af539.319c54a5a0bd"
+VLLM_BUILD_VERSION = "0.34.1+monstrous.moonshine.1d9734f406a4.33d8076dbeab.65cf4af8367e"
 VLLM_SOURCE_REF = "refs/heads/cycle/monstrous-moonshine"
-VLLM_SOURCE_REVISION = "aeba3908c660ebcbefac2fcc5704681e4babefa8"
+VLLM_SOURCE_REVISION = "1d9734f406a40d9715de34849717b158e36eb2be"
