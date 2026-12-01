@@ -1,0 +1,709 @@
+{
+  "argv": [
+    "/opt/venv/bin/python",
+    "-m",
+    "vllm.entrypoints.cli.main",
+    "serve",
+    "/models/deepseek-v41-flash",
+    "--async-scheduling",
+    "--attention-backend",
+    "B12X",
+    "--block-size",
+    "64",
+    "--compilation-config",
+    "{\"cudagraph_mode\":\"FULL_AND_PIECEWISE\"}",
+    "--cp-kv-cache-interleave-size",
+    "64",
+    "--decode-context-parallel-size",
+    "4",
+    "--decode-refill-target",
+    "auto",
+    "--default-chat-template-kwargs",
+    "{\"thinking\":true,\"reasoning_effort\":\"high\"}",
+    "--dtype",
+    "bfloat16",
+    "--enable-auto-tool-choice",
+    "--enable-chunked-prefill",
+    "--enable-force-include-usage",
+    "--enable-prefix-caching",
+    "--enable-prompt-tokens-details",
+    "--enable-request-id-headers",
+    "--engram-config",
+    "{\"disk_offload\":true,\"cpu_offload\":false,\"disk_resident_scales\":true}",
+    "--generation-config",
+    "vllm",
+    "--gpu-memory-utilization",
+    "0.68",
+    "--host",
+    "0.0.0.0",
+    "--jit-monitor-mode",
+    "warn",
+    "--kv-cache-dtype",
+    "fp8",
+    "--language-model-only",
+    "--linear-backend",
+    "b12x",
+    "--load-format",
+    "mxfp4_csf",
+    "--max-cudagraph-capture-size",
+    "32",
+    "--max-model-len",
+    "1048576",
+    "--max-num-batched-tokens",
+    "4096",
+    "--max-num-seqs",
+    "16",
+    "--max-parallel-prefills",
+    "1",
+    "--moe-backend",
+    "b12x",
+    "--override-generation-config",
+    "{\"temperature\":1.0,\"top_p\":0.95}",
+    "--pipeline-parallel-size",
+    "1",
+    "--port",
+    "8888",
+    "--prefill-compute-share",
+    "0.4",
+    "--prefill-policy",
+    "round-robin",
+    "--prefill-schedule-interval",
+    "1",
+    "--quantization",
+    "mxfp4_csf",
+    "--reasoning-parser",
+    "deepseek_v41",
+    "--revision",
+    "90d665c19e1a9ff2097cc787515e370d86b616f0",
+    "--safetensors-load-strategy",
+    "lazy",
+    "--no-scheduler-reserve-full-isl",
+    "--served-model-name",
+    "deepseek-v41-flash",
+    "--speculative-config",
+    "{\"method\":\"dspark\",\"num_speculative_tokens\":3,\"draft_tensor_parallel_size\":4,\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"standard\",\"enable_adaptive_verification\":true}",
+    "--swa-block-size",
+    "128",
+    "--tensor-parallel-size",
+    "4",
+    "--tokenizer-mode",
+    "deepseek_v41",
+    "--tool-call-parser",
+    "deepseek_v41",
+    "--distributed-executor-backend",
+    "mp",
+    "--disable-access-log-for-endpoints",
+    "/metrics,/v1/models"
+  ],
+  "environment": {
+    "B12X_BIND_COMPILE_WORKERS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "B12X_COMPILE_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/b12x/compile"
+    },
+    "B12X_CUTE_COMPILE_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/b12x/cute"
+    },
+    "B12X_MHC_PDL": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "B12X_ROCE_SPIN_LIMIT": {
+      "source": "hardware:gb10-roce",
+      "value": "600000000"
+    },
+    "B12X_ROW_CACHE_BYTES": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1GB"
+    },
+    "B12X_ROW_CACHE_TIER": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "host"
+    },
+    "B12X_STATE_COMPILE_WORKERS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "B12X_WEIGHTS_COMPILE_WORKERS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "CUDA_CACHE_PATH": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/cuda"
+    },
+    "CUDA_COREDUMP_FILE": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/cache/ima-debug/core.%h.%p.%t.nvcudmp"
+    },
+    "CUDA_COREDUMP_GENERATION_FLAGS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "faulted_contexts_only,gzip_compress"
+    },
+    "CUDA_DEVICE_MAX_CONNECTIONS": {
+      "source": "model:ds41-flash",
+      "value": "32"
+    },
+    "CUDA_DEVICE_ORDER": {
+      "source": "common:single-node-vllm",
+      "value": "PCI_BUS_ID"
+    },
+    "CUDA_ENABLE_COREDUMP_ON_EXCEPTION": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "CUPY_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/cupy"
+    },
+    "CUTE_DSL_ARCH": {
+      "source": "hardware:gb10-roce",
+      "value": "sm_121a"
+    },
+    "CUTE_DSL_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/cute-dsl"
+    },
+    "FLASHINFER_CUDA_ARCH_LIST": {
+      "source": "hardware:gb10-roce",
+      "value": "12.1a"
+    },
+    "FLASHINFER_WORKSPACE_BASE": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/cache/flashinfer"
+    },
+    "FLASH_ATTENTION_CUTE_DSL_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/flash-attention-cute-dsl"
+    },
+    "HF_HOME": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/models"
+    },
+    "HF_HUB_OFFLINE": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "INSTANTTENSOR_BACKEND": {
+      "source": "common:single-node-vllm",
+      "value": "BUFFERED"
+    },
+    "NCCL_CROSS_NIC": {
+      "source": "hardware:gb10-roce",
+      "value": "1"
+    },
+    "NCCL_CUMEM_ENABLE": {
+      "source": "hardware:gb10-roce",
+      "value": "0"
+    },
+    "NCCL_DEBUG": {
+      "source": "hardware:gb10-roce",
+      "value": "WARN"
+    },
+    "NCCL_IB_DISABLE": {
+      "source": "hardware:gb10-roce",
+      "value": "0"
+    },
+    "NCCL_IGNORE_CPU_AFFINITY": {
+      "source": "hardware:gb10-roce",
+      "value": "1"
+    },
+    "NCCL_NET": {
+      "source": "hardware:gb10-roce",
+      "value": "IB"
+    },
+    "NCCL_NET_PLUGIN": {
+      "source": "platform:foundation",
+      "value": "spcx"
+    },
+    "NCCL_NVLS_ENABLE": {
+      "source": "hardware:gb10-roce",
+      "value": "0"
+    },
+    "NUMBA_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/numba"
+    },
+    "OMP_NUM_THREADS": {
+      "source": "model:ds41-flash",
+      "value": "8"
+    },
+    "PYTHONFAULTHANDLER": {
+      "source": "hardware:gb10-roce",
+      "value": "1"
+    },
+    "PYTHONPATH": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/opt/venv/lib/python3.12/site-packages:/opt/venv/lib/python3.12/site-packages/nvidia_cutlass_dsl/dsl_packages"
+    },
+    "PYTORCH_CUDA_ALLOC_CONF": {
+      "source": "common:single-node-vllm",
+      "value": "expandable_segments:True"
+    },
+    "SAFETENSORS_FAST_GPU": {
+      "source": "common:single-node-vllm",
+      "value": "1"
+    },
+    "SPARKINFER_COMPILE_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/b12x/compile"
+    },
+    "TILELANG_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/tilelang"
+    },
+    "TORCHINDUCTOR_CACHE_DIR": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/cache/torchinductor"
+    },
+    "TORCH_CUDA_ARCH_LIST": {
+      "source": "hardware:gb10-roce",
+      "value": "12.1a"
+    },
+    "TORCH_EXTENSIONS_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/torch-extensions"
+    },
+    "TORCH_NCCL_ASYNC_ERROR_HANDLING": {
+      "source": "hardware:gb10-roce",
+      "value": "1"
+    },
+    "TRANSFORMERS_OFFLINE": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "TRITON_CACHE_DIR": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/cache/triton"
+    },
+    "TVM_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/tvm"
+    },
+    "TVM_FFI_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/tvm-ffi"
+    },
+    "VLLM_CACHE_DIR": {
+      "source": "derived:runtime-lock and profile identity",
+      "value": "/cache/vllm"
+    },
+    "VLLM_CACHE_ROOT": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/cache/vllm"
+    },
+    "VLLM_DCP_ROCENANTE": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "VLLM_DS41_DCP_SHARD_INDEX": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "VLLM_ENABLE_PCIE_ALLREDUCE": {
+      "source": "hardware:gb10-roce",
+      "value": "0"
+    },
+    "VLLM_ENABLE_ROCE_ALLREDUCE": {
+      "source": "hardware:gb10-roce",
+      "value": "1"
+    },
+    "VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1800"
+    },
+    "VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "0"
+    },
+    "VLLM_MULTI_STREAM_GEMM_TOKEN_THRESHOLD": {
+      "source": "model:ds41-flash",
+      "value": "1024"
+    },
+    "VLLM_MXFP8_LM_HEAD": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "1"
+    },
+    "VLLM_PLUGINS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": ""
+    },
+    "VLLM_ROCE_ALLREDUCE_MAX_SIZE": {
+      "source": "hardware:gb10-roce",
+      "value": "41943040"
+    },
+    "VLLM_SHM_BROADCAST_ADAPTIVE_MAX_GRACE_MS": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "50"
+    },
+    "VLLM_USE_AOT_COMPILE": {
+      "source": "model:ds41-flash",
+      "value": "1"
+    },
+    "VLLM_USE_BREAKABLE_CUDAGRAPH": {
+      "source": "model:ds41-flash",
+      "value": "0"
+    },
+    "VLLM_USE_FASTOKENS": {
+      "source": "common:single-node-vllm",
+      "value": "1"
+    },
+    "VLLM_USE_FLASHINFER_SAMPLER": {
+      "source": "model:ds41-flash",
+      "value": "1"
+    },
+    "VLLM_USE_MEGA_AOT_ARTIFACT": {
+      "source": "model:ds41-flash",
+      "value": "1"
+    },
+    "VLLM_USE_STANDALONE_COMPILE": {
+      "source": "model:ds41-flash",
+      "value": "1"
+    },
+    "VLLM_USE_V2_MODEL_RUNNER": {
+      "source": "common:single-node-vllm",
+      "value": "1"
+    },
+    "VLLM_WORKER_MULTIPROC_METHOD": {
+      "source": "hardware:gb10-roce",
+      "value": "spawn"
+    },
+    "XDG_CACHE_HOME": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/cache"
+    }
+  },
+  "settings": {
+    "adaptive-verification": {
+      "source": "model:ds41-flash",
+      "value": true
+    },
+    "adaptive-verification-cost-scale": {
+      "source": "model:ds41-flash",
+      "value": 1.0
+    },
+    "async-scheduling": {
+      "source": "model:ds41-flash",
+      "value": true
+    },
+    "attention-backend": {
+      "source": "model:ds41-flash",
+      "value": "B12X"
+    },
+    "block-size": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 64
+    },
+    "cache-broker-directory": {
+      "source": "common:single-node-vllm",
+      "value": "/cache/lmcache-cumem"
+    },
+    "cache-cpu-workers": {
+      "source": "common:single-node-vllm",
+      "value": 4
+    },
+    "cache-directory": {
+      "source": "common:single-node-vllm",
+      "value": "/cache/lmcache"
+    },
+    "cache-host": {
+      "source": "common:single-node-vllm",
+      "value": "127.0.0.1"
+    },
+    "cache-http-host": {
+      "source": "common:single-node-vllm",
+      "value": "127.0.0.1"
+    },
+    "cache-l1-gib": {
+      "source": "common:single-node-vllm",
+      "value": 24.0
+    },
+    "cache-l1-init-gib": {
+      "source": "common:single-node-vllm",
+      "value": 2
+    },
+    "cache-l2-checkpoint-writes": {
+      "source": "common:single-node-vllm",
+      "value": "always"
+    },
+    "cache-l2-enabled": {
+      "source": "common:single-node-vllm",
+      "value": false
+    },
+    "cache-l2-gib": {
+      "source": "common:single-node-vllm",
+      "value": 256.0
+    },
+    "cache-l2-odirect": {
+      "source": "common:single-node-vllm",
+      "value": false
+    },
+    "cache-l2-prune-stale": {
+      "source": "common:single-node-vllm",
+      "value": false
+    },
+    "cache-l2-workers": {
+      "source": "common:single-node-vllm",
+      "value": 4
+    },
+    "cache-load-failure-policy": {
+      "source": "common:single-node-vllm",
+      "value": "recompute"
+    },
+    "cache-mode": {
+      "source": "common:single-node-vllm",
+      "value": "vram"
+    },
+    "cache-native-gib": {
+      "source": "common:single-node-vllm",
+      "value": 64.0
+    },
+    "cache-object-tokens": {
+      "source": "common:single-node-vllm",
+      "value": 4096
+    },
+    "cache-prefetch-policy": {
+      "source": "common:single-node-vllm",
+      "value": "retain"
+    },
+    "cache-start-timeout": {
+      "source": "common:single-node-vllm",
+      "value": 120.0
+    },
+    "cache-transfer-mode": {
+      "source": "common:single-node-vllm",
+      "value": "engine_driven"
+    },
+    "compilation-config": {
+      "source": "model:ds41-flash",
+      "value": {
+        "cudagraph_mode": "FULL_AND_PIECEWISE"
+      }
+    },
+    "cp-kv-cache-interleave-size": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 64
+    },
+    "decode-context-parallel-size": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 4
+    },
+    "decode-refill-target": {
+      "source": "model:ds41-flash",
+      "value": "auto"
+    },
+    "default-chat-template-kwargs": {
+      "source": "model:ds41-flash",
+      "value": {
+        "reasoning_effort": "high",
+        "thinking": true
+      }
+    },
+    "draft-tokens": {
+      "source": "derived:effective proposal width",
+      "value": 3
+    },
+    "dtype": {
+      "source": "common:single-node-vllm",
+      "value": "bfloat16"
+    },
+    "enable-auto-tool-choice": {
+      "source": "common:single-node-vllm",
+      "value": true
+    },
+    "enable-chunked-prefill": {
+      "source": "common:single-node-vllm",
+      "value": true
+    },
+    "enable-force-include-usage": {
+      "source": "model:ds41-flash",
+      "value": true
+    },
+    "enable-prefix-caching": {
+      "source": "common:single-node-vllm",
+      "value": true
+    },
+    "enable-prompt-tokens-details": {
+      "source": "common:single-node-vllm",
+      "value": true
+    },
+    "enable-request-id-headers": {
+      "source": "model:ds41-flash",
+      "value": true
+    },
+    "engram-config": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": {
+        "cpu_offload": false,
+        "disk_offload": true,
+        "disk_resident_scales": true
+      }
+    },
+    "engram-disk-resident-scales": {
+      "source": "model:ds41-flash",
+      "value": false
+    },
+    "engram-projection-tp": {
+      "source": "model:ds41-flash",
+      "value": false
+    },
+    "engram-table-memory": {
+      "source": "model:ds41-flash",
+      "value": "ram"
+    },
+    "generation-config": {
+      "source": "model:ds41-flash",
+      "value": "vllm"
+    },
+    "gpu-memory-utilization": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 0.68
+    },
+    "host": {
+      "source": "common:single-node-vllm",
+      "value": "0.0.0.0"
+    },
+    "jit-monitor-mode": {
+      "source": "model:ds41-flash",
+      "value": "warn"
+    },
+    "kv-cache-dtype": {
+      "source": "common:single-node-vllm",
+      "value": "fp8"
+    },
+    "language-model-only": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": true
+    },
+    "linear-backend": {
+      "source": "model:ds41-flash",
+      "value": "b12x"
+    },
+    "load-format": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "mxfp4_csf"
+    },
+    "max-cudagraph-capture-size": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 32
+    },
+    "max-model-len": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 1048576
+    },
+    "max-num-batched-tokens": {
+      "source": "model:ds41-flash",
+      "value": 4096
+    },
+    "max-num-seqs": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 16
+    },
+    "max-parallel-prefills": {
+      "source": "model:ds41-flash",
+      "value": 1
+    },
+    "mode": {
+      "source": "derived:explicit speculative-config",
+      "value": "dspark"
+    },
+    "model": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "/models/deepseek-v41-flash"
+    },
+    "moe-backend": {
+      "source": "model:ds41-flash",
+      "value": "b12x"
+    },
+    "override-generation-config": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": {
+        "temperature": 1.0,
+        "top_p": 0.95
+      }
+    },
+    "pipeline-parallel-size": {
+      "source": "common:single-node-vllm",
+      "value": 1
+    },
+    "port": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": 8888
+    },
+    "prefill-compute-share": {
+      "source": "model:ds41-flash",
+      "value": "0.4"
+    },
+    "prefill-policy": {
+      "source": "model:ds41-flash",
+      "value": "round-robin"
+    },
+    "prefill-schedule-interval": {
+      "source": "model:ds41-flash",
+      "value": 1
+    },
+    "quantization": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "mxfp4_csf"
+    },
+    "reasoning-parser": {
+      "source": "model:ds41-flash",
+      "value": "deepseek_v41"
+    },
+    "replicas": {
+      "source": "common:single-node-vllm",
+      "value": 1
+    },
+    "revision": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "90d665c19e1a9ff2097cc787515e370d86b616f0"
+    },
+    "safetensors-load-strategy": {
+      "source": "model:ds41-flash",
+      "value": "lazy"
+    },
+    "scheduler-reserve-full-isl": {
+      "source": "model:ds41-flash",
+      "value": false
+    },
+    "served-model-name": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": "deepseek-v41-flash"
+    },
+    "speculative-config": {
+      "source": "recipe:deepseek-v41-flash-gb10-tp4",
+      "value": {
+        "draft_sample_method": "probabilistic",
+        "draft_tensor_parallel_size": 4,
+        "enable_adaptive_verification": true,
+        "method": "dspark",
+        "num_speculative_tokens": 3,
+        "rejection_sample_method": "standard"
+      }
+    },
+    "swa-block-size": {
+      "source": "model:ds41-flash",
+      "value": 128
+    },
+    "tensor-parallel-size": {
+      "source": "model:ds41-flash",
+      "value": 4
+    },
+    "tokenizer-mode": {
+      "source": "model:ds41-flash",
+      "value": "deepseek_v41"
+    },
+    "tool-call-parser": {
+      "source": "model:ds41-flash",
+      "value": "deepseek_v41"
+    }
+  }
+}

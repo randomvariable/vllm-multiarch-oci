@@ -1,4 +1,5 @@
-# Qwen3.8 Flash Next NVFP4 on two RoCE-joined GB10 nodes, TP=2.
+# Qwen3.8 Flash Next FP4 (NVIDIA standard-layout CSF) on two RoCE-joined GB10
+# nodes, TP=2.
 #
 # One file per deployment. `launch`, `docs` and `benchmark` are what
 # `vllm-image launch --recipe qwen38-flash-next-gb10-tp2` reads; `meta`,
@@ -9,25 +10,27 @@
 # Selection: the upstream qwen38-flash-next model profile plus our gb10-roce
 # hardware profile. Everything the model profile or the common layer already
 # sets is left out of `launch` on purpose -- see the per-value comments there.
-# Only the values this image's accepted live deployment actually changed
-# relative to upstream policy, and the process settings that are ours rather
-# than upstream's, are listed.
 #
-# Source of truth for every value below: the GitOps repository,
-# src/rv/k8s/clusters/home/llm-d/qwen38-flash-next.yaml:333-645 (rank branch, KV
-# topic, environment). Those arguments ran through an inline shell script that
-# branched on LWS_WORKER_INDEX and interpolated its own variables into the
-# command; the launcher retires the shell, so every one of those values is a
-# `launch` option or an environment entry here, and
-# image_tools/launcher_data_test.py compares the record the resolver builds from
-# them against image_tools/data/golden.
+# Source: the GitOps repository, src/rv/k8s/clusters/home/llm-d/
+# qwen38-flash-next.yaml (revision 83b5ddef4). That LeaderWorkerSet serves this
+# checkpoint revision, but on an older image (pr-60, sha256 e794a932...) whose
+# vLLM is the LIL fork. This recipe is ported to the image it is published
+# against, whose vLLM is upstream main plus our port, so three values change
+# from the live command and are argued where they are set: the GDN decode
+# kernel moves to additional-config, the window drops to 983,040 tokens, and
+# b12x autotuning stays on. It has not been run on this image yet; see
+# validation. The live command also passes --chat-template with a third-party
+# template (peculiar-ragdoll/Qwen-Sharp-Chat-Templates); the recipe serves the
+# checkpoint's own chat_template.jinja instead.
 meta:
-  title: Qwen3.8 Flash Next NVFP4, two-node TP=2
+  title: Qwen3.8 Flash Next FP4, two-node TP=2
   slug: qwen38-flash-next-gb10-tp2
-  description: A fixed two-node, one-GB10-per-node Qwen3.8-Flash-Next-NVFP4 deployment with PLE tables in page-locked host memory and a 1,048,576-token context.
+  description: A fixed two-node, one-GB10-per-node Qwen3.8-Flash-Next FP4 deployment with disk PLE tables and a 983,040-token context.
 model:
-  model_id: local-inference-lab/Qwen3.8-Flash-Next-NVFP4
-  revision: 60215d26cf5e42c2db6128774032d57fc62678da
+  model_id: nvidia/Qwen3.8-Flash-Next-FP4-Local
+  # Pinned independently of the image: disk PLE reads this snapshot's rows on
+  # every forward.
+  revision: b9ce18a6887e18c089fdea8509a33e63429a3300
   served_name: qwen38-flash-next
   # The engine answers the native Anthropic Messages API as well as the OpenAI
   # one, so the routing bundle adds a path-matched route for it.
@@ -43,11 +46,19 @@ launch:
   preset: null
   options:
     # The launcher publishes the fetched snapshot here; the engine loads a
-    # directory of safetensors on local NVMe, never the repository id. In
-    # ple_table_memory=ram the PLE table is copied from these files once at
-    # boot into page-locked host memory, so the published root must stay local
-    # and readable for load and restart rather than for every forward pass.
+    # directory of safetensors on local NVMe, never the repository id. disk PLE
+    # reads n-gram rows from these files for the process lifetime, so the
+    # published root must stay local and readable while serving.
     model: /models/qwen38-flash-next
+    # Overrides the profile's csf variant revision so the engine's checkpoint
+    # identity names the exact snapshot that was synced and is read from disk.
+    revision: b9ce18a6887e18c089fdea8509a33e63429a3300
+    # The profile's csf variant names local-inference-lab's NVFP4-CSF container,
+    # which needs an nvfp4_csf loader this image's vLLM does not ship. This
+    # checkpoint is ModelOpt mixed precision; the b12x loader reads its shards
+    # file-backed, which disk PLE requires.
+    quantization: modelopt_mixed
+    load-format: b12x
     # The profile serves the checkpoint's own name; this deployment answers to
     # the short name the gateway and the LiteLLM modelRef use, and the KV-event
     # topic embeds it, so a mismatch silently reads zero prefix hits.
@@ -68,22 +79,23 @@ launch:
     # mrope_section and mrope_interleaved, which get_rope() needs present to
     # preserve M-RoPE for the vision position ids. Set the context here and
     # nothing rope-related: a hand-written hf-overrides would bypass that
-    # derivation. VLLM_ALLOW_LONG_MAX_MODEL_LEN stays unset exactly as the
-    # accepted recipe argues: the profile's own context ceiling is the
-    # authority on what this image may be asked to admit.
-    max-model-len: 1048576
+    # derivation. 983,040 (1M - 64Ki), not the live 1,048,576: this image sizes
+    # the extensible KV cache after warmup, keeping the activation peak and a
+    # margin free, and on the single-GPU RTX deployment one 1M request no
+    # longer fit. Whether the full window fits across two GB10 ranks is
+    # unmeasured on this image, so the recipe takes the measured-safe value.
+    max-model-len: 983040
     max-num-seqs: 8
     max-num-batched-tokens: 8192
     # 32, not the profile's 64: two GB10 hosts froze during the startup profile
     # pass at the wider capture ceiling; 32 is the accepted cap at this
     # checkpoint and utilization.
     max-cudagraph-capture-size: 32
-    # 0.74, not 0.76: the step-5500 checkpoint loads 42.77 GiB per rank against
-    # 40.32 GiB at step 4000 (MXFP4 MTP experts), and at 0.76 the startup
-    # profile pass froze two GB10 hosts with no kernel log. 0.74 gives back
-    # 2.48 GiB of the 123.79 GiB budget. Not the profile's 0.96 either, which
-    # is a single-node RTX PRO figure with no second rank to share the host.
-    gpu-memory-utilization: 0.74
+    # 0.66, the live value for this checkpoint: GB10's memory is shared with the
+    # host, and the disk-PLE row pool and the TP worker draw on what the GPU
+    # budget leaves. Not the profile's 0.96, which is a single-node RTX PRO
+    # figure with no second rank to share the host.
+    gpu-memory-utilization: 0.66
     # No speculative-config, mode or draft-tokens here: the profile's mtp mode
     # supplies the MTP policy, which adds draft_sample_method,
     # rejection_sample_method and moe_backend to the hand-written command's
@@ -91,22 +103,28 @@ launch:
     # of this file.
     recurrent-checkpoint-policy: aligned
     # Decode-aware prefill scheduling: the scheduler admits prefills against
-    # decode pressure with an adaptive share and half-life. Live manifest flags
-    # as of the 2026-09-30 step-5500 acceptance.
+    # decode pressure with an adaptive share and half-life. The live manifest
+    # still carries these flags, and this image's vLLM declares them.
     max-parallel-prefills: auto
     prefill-compute-share: auto
     prefill-compute-half-life: responsive
     prefill-policy: decode-aware
+    # Up to 999 images per prompt, matching the live deployment.
     limit-mm-per-prompt:
-      image: 1
+      image: 999
       video: 1
-    # ram copies the PLE n-gram tables into page-locked host memory at boot
-    # (13.41 GiB per rank) instead of reading them through the io_uring
-    # DiskTable on every forward pass. disk mode retired on 2026-09-22: the
-    # recurring async illegal-memory-access class surfaced through its
-    # synchronize point; ram is the mode accepted by live soak.
+    # disk maps to the b12x io_uring DiskTable, reading the n-gram rows from
+    # the snapshot by (path, offset) through a host row pool, rather than
+    # page-locking them in host RAM. gdn_decode_kernel is the GDN decode
+    # selection: on this image's vLLM it is an additional-config key, not a CLI
+    # flag.
     additional-config:
-      ple_table_memory: ram
+      ple_table_memory: disk
+      gdn_decode_kernel: b12x
+    # The profile turns the FlashInfer/b12x autotuner off; the live deployment
+    # turns it on, and this image's FlashInfer bounds an autotuning race by live
+    # device bytes.
+    enable-flashinfer-autotune: true
   environment:
     # Not repeated here because another layer already sets them, and this file
     # must stay a delta: CUDA_DEVICE_ORDER, HF_HOME's replacement below
@@ -120,18 +138,18 @@ launch:
     # nvidia-cutlass-dsl's .pth does not take effect in this image's venv and
     # RoCEnante needs it: see docs.PYTHONPATH.
     PYTHONPATH: /opt/venv/lib/python3.12/site-packages:/opt/venv/lib/python3.12/site-packages/nvidia_cutlass_dsl/dsl_packages
-    # instanttensor is a stock vLLM loader, so this recipe needs no b12x
-    # plugin; the live deployment leaves the allowlist empty. Set it to
-    # b12x_loader only if you switch --load-format to b12x.
+    # No plugin autoloading; the b12x loader is built into this image's vLLM.
     VLLM_PLUGINS: ""
     # The checkpoint is fetched and published by the launcher before the engine
     # starts, so nothing here may reach the hub: see docs.HF_HUB_OFFLINE.
     HF_HOME: /models
     HF_HUB_OFFLINE: "1"
     TRANSFORMERS_OFFLINE: "1"
-    INSTANTTENSOR_BUFFER_SIZE: "1342177280"
-    INSTANTTENSOR_CONCURRENCY: "1"
-    INSTANTTENSOR_IO_DEPTH: "3"
+    # The DiskTable's host row pool and next-step prefetch. See
+    # docs.B12X_ROW_CACHE_BYTES and docs.VLLM_PLE_PREFETCH.
+    B12X_ROW_CACHE_BYTES: "4GB"
+    B12X_ROW_CACHE_TIER: host
+    VLLM_PLE_PREFETCH: "1"
     # The model profile leaves the dense activation mode on auto; a16 dense
     # plus quantized MXFP8 is the accepted pair for this checkpoint, measured
     # on the live ranks.
@@ -229,32 +247,32 @@ docs:
       vLLM's model fetch, so offline must be asserted on both paths: the
       required_files list names them precisely so a truncated snapshot fails in
       the launcher rather than at model load.
-  INSTANTTENSOR_BUFFER_SIZE:
-    group: runtime
-    summary: Size of one InstantTensor read buffer, 1.25 GiB.
+  B12X_ROW_CACHE_BYTES:
+    group: memory
+    summary: The host row pool the disk PLE table reads through.
     why: >-
-      Direct GPU reads for the 99 GiB tensor payload, sized so one buffered read
-      covers a shard's worth of weights without pinning the whole file.
-  INSTANTTENSOR_CONCURRENCY:
-    group: runtime
-    summary: Concurrent InstantTensor read streams.
+      The DiskTable serves n-gram rows from the snapshot; this is the host-side
+      byte budget it caches, far below what the RAM mode would page-lock.
+  B12X_ROW_CACHE_TIER:
+    group: memory
+    summary: Keep the disk-PLE row pool in host RAM.
     why: >-
-      One stream at a time keeps the node's NVMe queue depth shared with the
-      PLE table's boot copy instead of competing with it.
-  INSTANTTENSOR_IO_DEPTH:
-    group: runtime
-    summary: Outstanding I/O requests per InstantTensor stream.
+      Paired with B12X_ROW_CACHE_BYTES; on GB10 the host and GPU share memory, and
+      the host tier is the one the live deployment runs.
+  VLLM_PLE_PREFETCH:
+    group: memory
+    summary: Prefetch the next step's PLE rows into the host row pool.
     why: >-
-      Three deep is the accepted pairing with a single stream on the node-local
-      NVMe of a GB10 host.
+      The prefetcher is caller-gated and this variable is its only switch. The
+      row cache serves the synchronous disk-PLE lookups whether or not it is set;
+      prefetch moves the n-gram row reads ahead of the step that needs them.
   VLLM_B12X_MXFP8_ACTIVATION_MODE:
     group: kernels
     summary: Quantized activations for the B12X MXFP8 layers.
     why: >-
       The live deployment quantizes the B12X MXFP8 activations; a16 dense plus
-      quantized MXFP8 is the accepted pair for this checkpoint. The rank-0 boot
-      log is the evidence: B12X for the NVFP4 target experts, B12X_MXFP8 for the
-      MTP draft experts at their unpadded 320-wide TP=2 intermediate.
+      quantized MXFP8 is the pair it runs. The MTP draft experts are the MXFP8
+      layers this setting reaches.
   VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN:
     group: kernels
     summary: Opt in to adaptive waits in vLLM's shared-memory broadcast.
@@ -302,8 +320,8 @@ docs:
     group: runtime
     summary: Watchdog budget for one execute_model step, in seconds.
     why: >-
-      A 1,048,576-token prefill on two GB10 ranks exceeds the engine's own
-      window, and the timeout kills an engine that is still making progress.
+      A near-1M-token prefill on two GB10 ranks exceeds the engine's own window,
+      and the timeout kills an engine that is still making progress.
 deployment:
   nodes: 2
   tensor_parallel_size: 2
@@ -387,10 +405,9 @@ deployment:
   # image_tools/launcher_data_test.py asserts.
   storage_root: /models
   model_path: /models/qwen38-flash-next
-  # The checkpoint's tensor payload is about 99 GiB. In ram mode the PLE tables
-  # are copied from the published safetensors once at boot, so the published
-  # root must stay local and readable for load and restart rather than for
-  # every forward pass.
+  # The checkpoint's index references 95.17 GiB of tensors. disk PLE reads rows
+  # from the published safetensors on every forward pass, so the published root
+  # must stay local and readable for the process lifetime.
   storage_min_free_gib: 130
   download_workers: 8
   ignore_patterns: []
@@ -417,193 +434,61 @@ deployment:
       default: qwen38-flash-next
     jit_storage_path:
       default: /var/cache/vllm/qwen38-flash-next
-# The measured panel the recipe page renders, from the run recorded in
-# `validation.evidence`. Every number, qualifier and "not measured" statement is
-# here rather than in the page, so the site cannot show a figure this file does
-# not carry. `primary` marks the column the panel emphasises; `unit` and `notes`
-# are the suffix and the small note the markup carried.
+# The recipe page renders this panel. This configuration -- the NVIDIA FP4
+# checkpoint on this image -- has no measured run yet, so the panel states that
+# instead of carrying figures from a different checkpoint and image.
 benchmark:
-  tool: llm-inference-bench
-  version: 0.7.5
   context:
-    - Decode capacity sweep
-    - llm-inference-bench 0.7.5
-    - 30 seconds per cell
-    - One sample per cell
-    - Concurrency 1, 4, 8
-    - Contexts 0 and 16K
-    - Prefill scouts 8K to 128K
+    - Two GB10 nodes over RoCE, TP=2
+    - No run of this configuration on this image
   tables:
-    - id: decode
-      title: Sustained decode
-      aria_label: Qwen3.8 Flash Next sustained decode results
+    - id: status
+      title: Measurement status
+      aria_label: Qwen3.8 Flash Next FP4 two-node measurement status
       columns:
-        - Concurrency
-        - Aggregate decode, empty context
-        - Aggregate decode, 16K context
-        - Engine steps/s, empty context
-        - Engine steps/s, 16K context
+        - Item
+        - Status
       rows:
         - cells:
-            - text: C=1
-            - text: "52.5"
-              unit: tok/s
+            - text: Decode and prefill throughput
+            - text: Not measured
               primary: true
-            - text: "51.0"
-              unit: tok/s
-            - text: "23.4"
-              unit: /s
-              notes: [accept length 2.24]
-            - text: "23.6"
-              unit: /s
-              notes: [accept length 2.16]
         - cells:
-            - text: C=4
-            - text: "126.7"
-              unit: tok/s
+            - text: Boot on this image
+            - text: Not run
               primary: true
-            - text: "129.4"
-              unit: tok/s
-            - text: "59.3"
-              unit: /s
-              notes: [accept length 2.14]
-            - text: "61.1"
-              unit: /s
-              notes: [accept length 2.12]
-        - cells:
-            - text: C=8
-            - text: "181.8"
-              unit: tok/s
-              primary: true
-            - text: "175.2"
-              unit: tok/s
-            - text: "86.8"
-              unit: /s
-              notes: [accept length 2.09]
-            - text: "84.4"
-              unit: /s
-              notes: [accept length 2.08]
-    - id: prefill
-      title: Prefill
-      aria_label: Qwen3.8 Flash Next prefill results
-      columns:
-        - Prompt length
-        - Prefill
-        - Time to first token
-        - Padded-draft image
-        - Padded-draft TTFT
-      rows:
-        - cells:
-            - text: 8K
-            - text: "2,857"
-              unit: tok/s
-              primary: true
-            - text: "2.87"
-              unit: s
-            - text: 2,857 tok/s
-            - text: 2.87 s
-        - cells:
-            - text: 16K
-            - text: "2,882"
-              unit: tok/s
-              primary: true
-            - text: "5.61"
-              unit: s
-            - text: 2,898 tok/s
-            - text: 5.65 s
-        - cells:
-            - text: 64K
-            - text: "2,664"
-              unit: tok/s
-              primary: true
-            - text: "24.07"
-              unit: s
-            - text: 2,663 tok/s
-            - text: 24.61 s
-        - cells:
-            - text: 128K
-            - text: "2,416"
-              unit: tok/s
-              primary: true
-            - text: "52.98"
-              unit: s
-            - text: 1,873 tok/s
-            - text: 69.98 s
   notes:
-    - title: Method
-      body: >-
-        `llm_decode_bench.py` from `local-inference-lab/llm-inference-bench`
-        0.7.5, against the group's rank-zero endpoint on the model port directly,
-        not through the Gateway. Thirty-second duration-mode cells, one sample per
-        cell, temperature 1, maximum 8,192 output tokens, integrated prefill
-        scouts, loop detection on. The measurement ran from a separate x86-64
-        workstation, so no hardware panel was collected, and burst/end-to-end
-        cells were not requested.
-    - title: Conditions
-      body: >-
-        The run was taken on one TP=2 group confirmed idle before and after (zero
-        running, zero waiting); the other group was left serving. Configuration:
-        GitOps revision `818be2ad4`, image version above. The padded-draft columns
-        are the same benchmark on the other group, running the previous image
-        (vLLM `b607be360037`, B12X `b600bf26c8e4`, MTP experts padded 320 to 384)
-        without adaptive spin; both images and both node pairs differ between the
-        columns.
-    - title: Capacity
-      body: >-
-        Every cell held its concurrency with nothing queued - the C=8 cells report
-        eight running requests and zero waiting. The recipe sets `--max-num-seqs
-        8`, so C=8 exactly fills the scheduler's sequence slots. Aggregate figures
-        are duration-weighted per-request decode, not total server throughput,
-        because concurrent generation intervals overlap.
-    - title: Speculative normalisation
-      body: >-
-        Steps per second is decode throughput divided by the accept length the
-        engine measured for that cell (accepted draft tokens plus the bonus token,
-        against a nominal four tokens per step). It removes acceptance-rate
-        variation, which moves between runs at temperature 1: aggregate decode at
-        C=1 with empty context read 45.1 tok/s at accept length 1.93 on the
-        padded-draft run and 52.5 at 2.24 here, while steps per second read 23.4
-        on both.
-    - title: Run-to-run spread
-      body: >-
-        Engine steps per second agree with the padded-draft run within three
-        percent in every decode cell, and prefill agrees within one percent up to
-        64K. That matches the kernel measurement: unpadded MTP experts save
-        nothing at the one to four tokens the draft processes per step. The 128K
-        prefill cell varies between runs - 2,416, 1,873 and 2,369 tok/s across
-        three single samples - so read it as a range, not a quotable number.
     - title: Not measured
       body: >-
-        Prefix-cache reuse through the router, gateway-path overhead, mixed
-        workloads, and any figure for a cluster other than the one described
-        above. These are observations of this stack on GB10, not hardware
-        guarantees.
+        The figures previously shown here were measured on a different checkpoint
+        (local-inference-lab/Qwen3.8-Flash-Next-NVFP4) and an older image, so they
+        do not describe this configuration and were removed. No throughput,
+        latency or capacity figure is claimed for it.
 validation:
-  image: ghcr.io/randomvariable/vllm-b12x-multi@sha256:43aaf6d1b5e0b96bff630f5b5211afccd1b4838c40a29864aaee3eb7dae6cbde
-  # Two GB10 nodes over RoCE as one LeaderWorkerSet, which is what the live
-  # deployment runs and what `launch.topology` selects.
-  kubernetes: verified
+  # No `image` key: nothing here claims `verified`. The observations come from
+  # the vllm-b12x-multi pr-66 build (sha256 89e236d320f7...), not a published
+  # release image.
+  kubernetes: unverified
   docker: unverified
   evidence: >-
-    Accepted live on 2026-09-30 in the author's GB10 cluster (two independent TP=2
-    groups on four nodes, GitOps revision 818be2ad4) running the ram PLE mode, 0.74
-    utilization, a 32-token CUDA graph capture cap,
-    VLLM_B12X_MXFP8_ACTIVATION_MODE=quantized, adaptive shm_broadcast spin with a 50 ms
-    maximum grace, VLLM_PLUGINS empty, the 1,048,576-token max_position_embeddings
-    override, VLLM_QWEN3_8_PREFILL_COALESCE unset (the eager-mode IMA discriminator is
-    permanently parked), and rank-zero KV-event publishing (--enable-scale-out plus
-    --kv-events-config). The four live ranks run version
-    0.29.0+rv.mxfp8.mtp.0a6739845a32.965e748f74fe.c6f1c3f3e582: vLLM 0a6739845a32 on
-    dev/rv-mxfp8-mtp with B12X 965e748f74fe on feat/mxfp8-moe. That source pair is
-    published as vllm-multiarch-oci v20261001.1, and validation.image pins that
-    release digest - the same image the GB10 groups above serve.
-    Kernel selection in the rank-0 log: B12X for the NVFP4 target experts, B12X_MXFP8
-    for the MTP draft experts at their unpadded 320-wide TP=2 intermediate, and
-    nothing on Marlin. The benchmark panel is a separate run: llm-inference-bench 0.7.5
-    against one idle group's rank-zero endpoint, 30 seconds per cell, one sample per
-    cell, concurrency 1/4/8 at contexts 0 and 16K, prefill scouts at 8K/16K/64K/128K.
+    Not yet run on this image. The source LeaderWorkerSet (GitOps revision
+    83b5ddef4) serves this checkpoint revision on two GB10 nodes with the b12x
+    loader, disk PLE with a 4 GB host row pool and prefetch, b12x autotuning on,
+    0.66 utilization and 999 images per prompt -- but on the older pr-60 image
+    (sha256 e794a932...), whose vLLM is the local-inference-lab fork. Porting it to
+    this image changed three values, each argued in launch.options: the GDN decode
+    kernel moves from --gdn-decode-kernel to additional-config gdn_decode_kernel
+    (the flag does not exist on this vLLM), the window drops from 1,048,576 to
+    983,040 tokens (the single-GPU deployment of this checkpoint on this image no
+    longer fit one 1M request), and the profile's MTP policy replaces the live
+    command's bare {"method":"mtp","num_speculative_tokens":3}. The same
+    checkpoint, loader, PLE mode and autotuning booted and served on this image on
+    one RTX PRO 6000 (qwen38-flash-next-rtx6000-tp1).
+    On 2026-12-01 this recipe's resolved command was parsed by the pr-66 vLLM's
+    own CLI parser and EngineArgs accepted it, so every flag and choice exists
+    on this engine; the configuration has still not booted.
 guide:
-  hardware: Two arm64 GB10 nodes, one physical integrated GPU per node, with a working RoCE secondary network and at least 130 GiB free model storage per node for the 99 GiB checkpoint.
-  fixed_tuning: TP=2, MTP depth 3, 0.74 GPU memory utilization, 1,048,576-token maximum context from a 4x YaRN override, eight sequences, 8,192 batched tokens, decode-aware prefill scheduling, FP8 KV cache, full and piecewise CUDA graphs capped at a 32-token capture size, B12X GDN prefill and decode, quantized B12X MXFP8 activations, NVFP4 target experts and MXFP8 MTP draft experts both on B12X kernels, PLE tables in page-locked host memory, and KV-event publishing from rank zero only. Never set CUDA_LAUNCH_BLOCKING, because b12x does not function with synchronous kernel launches.
+  hardware: Two arm64 GB10 nodes, one physical integrated GPU per node, with a working RoCE secondary network and at least 130 GiB free model storage per node for the 95.17 GiB checkpoint.
+  fixed_tuning: TP=2, MTP depth 3, 0.66 GPU memory utilization, a 983,040-token maximum context from a 4x YaRN override, eight sequences, 8,192 batched tokens, decode-aware prefill scheduling, FP8 KV cache, full and piecewise CUDA graphs capped at a 32-token capture size, disk PLE through the b12x loader with a 4 GB host row pool and prefetch, and b12x autotuning on.
   networking: Primary control traffic uses the operator-selected socket interfaces; tensor-parallel collectives use the selected RDMA HCAs. Kubernetes allocator units do not describe physical device counts.
   safety: Stop both ranks gracefully with a 120-second timeout. A long kernel is not grounds for force-killing a GB10 process.

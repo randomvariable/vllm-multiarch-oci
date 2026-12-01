@@ -531,6 +531,41 @@ def installed_upstream_vllm() -> bool:
     return source is not None and "gdn_decode_kernel" not in source
 
 
+def option_specs(root: Path) -> dict:
+    """The runtime's managed options plus the ones this repository adds.
+
+    Every vLLM lineage takes --model-loader-extra-config, but the LIL runtime
+    does not manage it. Declaring it lets a recipe carry loader settings (the
+    b12x loader's read_mode, say) so its published command includes them.
+    """
+    specs = read_yaml(root / "options.yaml")
+    specs.setdefault("model-loader-extra-config", {"type": "object", "env": []})
+    return specs
+
+
+def installed_engine_fields() -> frozenset[str]:
+    """Option names the installed vLLM's EngineArgs declares, dashed.
+
+    An upstream-lineage build may carry some fork options natively (a port of
+    the fork's scheduler, say); those pass through rather than being mapped or
+    refused. Empty without vLLM.
+    """
+    source = installed_source("vllm", "engine/arg_utils.py")
+    if source is None:
+        return frozenset()
+    # Only the EngineArgs class body declares fields; at module level a
+    # four-space `name:` is a block statement (try:, else:) or a local annotation.
+    body = re.search(
+        r"^class EngineArgs\b[^\n]*\n(.*?)(?=^\S)", source + "\nEOF", re.MULTILINE | re.DOTALL
+    )
+    if body is None:
+        return frozenset()
+    return frozenset(
+        name.replace("_", "-")
+        for name in re.findall(r"^    ([a-z][a-z0-9_]*):", body.group(1), re.MULTILINE)
+    )
+
+
 def installed_semantic_a4_prefill() -> bool:
     """Whether the installed vLLM turns hybrid A4 prefill on with
     B12X_W4A16_A4_PREFILL and picks the prefill rows itself. Images before it
@@ -1431,8 +1466,9 @@ def resolve(
     recipe_name, recipe_options, recipe_environment, recipe_source = _recipe(
         recipe_layer
     )
-    specs = read_yaml(root / "options.yaml")
+    specs = option_specs(root)
     upstream_vllm = installed_upstream_vllm()
+    native_options = installed_engine_fields() if upstream_vllm else frozenset()
     if upstream_vllm:
         specs.setdefault("kernel-config", {"type": "object", "env": []})
     common, model, hw = (
@@ -1618,9 +1654,9 @@ def resolve(
         unsupported = [
             f"{key} from {origins[key]}"
             for key in UPSTREAM_ENGINE_OPTIONS
-            if key in values and not origins[key].startswith(
-                ("common:", "model:", "hardware:")
-            )
+            if key in values
+            and key not in native_options
+            and not origins[key].startswith(("common:", "model:", "hardware:"))
         ]
         if unsupported:
             raise ConfigError(f"Unsupported by upstream vLLM: {', '.join(unsupported)}")
@@ -2294,7 +2330,7 @@ def resolve(
         )
     if upstream_vllm:
         for option, form in UPSTREAM_ENGINE_OPTIONS.items():
-            if option not in values:
+            if option not in values or option in native_options:
                 continue
             source = origins[option]
             if not source.startswith(("common:", "model:", "hardware:", "derived:")):
@@ -2898,10 +2934,13 @@ def validate(values: dict, environment: dict, identifier: str, *, upstream_vllm:
     if identifier == "ds41-flash":
         if "engram-config" in values and not upstream_vllm:
             engram = values["engram-config"]
-            if (
-                engram.get("table_memory") not in {"ram", "disk"}
-                or engram.get("cpu_offload") is not False
-            ):
+            # The fork spells disk placement table_memory: disk; upstream's
+            # EngramConfig spells it disk_offload, so a recipe written for the
+            # upstream engine names the same placement without table_memory.
+            placement = engram.get("table_memory") or (
+                "disk" if engram.get("disk_offload") is True else None
+            )
+            if placement not in {"ram", "disk"} or engram.get("cpu_offload") is not False:
                 raise ConfigError(
                     "The DS4.1 profile covers RAM/disk Engram with cpu_offload=false"
                 )

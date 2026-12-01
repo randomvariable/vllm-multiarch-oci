@@ -28,7 +28,7 @@ const RECIPE_ROOT = join(REPOSITORY_ROOT, "recipes");
 
 // The recipes the deployment flow offers as validated. A missing one is a build
 // failure, not a skip: the flow cannot show a card for a recipe that vanished.
-const REQUIRED_RECIPES = ["qwen38-flash-next-gb10-tp2", "deepseek-v4-flash-vision-gb10-tp2", "qwen38-27b", "qwen38-flash-next-rtx6000-tp1"];
+const REQUIRED_RECIPES = ["qwen38-flash-next-gb10-tp2", "deepseek-v4-flash-vision-gb10-tp2", "qwen38-27b", "qwen38-flash-next-rtx6000-tp1", "deepseek-v41-flash-gb10-tp4"];
 
 // The policy files the browser-side resolver needs. Everything else in the
 // upstream tree is Python the image does not ship.

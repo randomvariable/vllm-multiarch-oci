@@ -3,7 +3,7 @@
     {
       "name": "vllm",
       "title": "vLLM",
-      "branch": "refs/heads/feat/ds41-dcp-rocenante",
+      "branch": "refs/heads/cycle/monstrous-moonshine",
       "upstream": "vllm-project/vllm",
       "upstream_base": "refs/heads/main",
       "changes": [
@@ -12,7 +12,7 @@
           "title": "Bounded shared-memory broadcast waits",
           "inclusion": "branch",
           "commits": 3,
-          "note": "The stacked #68441, #68444 and #68445 replayed onto main d1ad1088bc: lost wake-up fix, bounded WFET/WAITPKG spin waits, and opt-in adaptive spin time. #68445 lists all three commits."
+          "note": "The stacked #68441, #68444 and #68445 replayed onto main dae5341d4e: lost wake-up fix, bounded WFET/WAITPKG spin waits, and opt-in adaptive spin time. #68445 lists all three commits."
         },
         {
           "pull_request": null,
@@ -53,7 +53,7 @@
           "pull_request": null,
           "title": "GB10 decode context parallelism for DeepSeek V4.1",
           "inclusion": "branch",
-          "commits": 4,
+          "commits": 3,
           "note": "Ports local-inference-lab/vllm#764 to SM12x packed sparse attention and adds legacy GEMM warmup coverage for DSpark adaptive verification. DCP4 shards compressed KV and optionally the FP8 index, while keeping sliding-window KV and compressor state replicated."
         },
         {
@@ -62,6 +62,90 @@
           "inclusion": "branch",
           "commits": 1,
           "note": "VLLM_DCP_ROCENANTE enables prepared RoCE collectives on the DCP group. Unsupported tensors retain NCCL dispatch."
+        },
+        {
+          "pull_request": null,
+          "title": "LIL prefill interleaving and compute-share policy",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Ports local-inference-lab/vllm's --max-parallel-prefills, --prefill-policy, --decode-refill-target, --prefill-compute-share and --prefill-compute-half-life scheduler controls. Unset values keep upstream scheduling."
+        },
+        {
+          "pull_request": null,
+          "title": "LIL b12x serving stack for DeepSeek-V4.1 and Qwen3.8 on GB10",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "The fork's remaining serving integration: model-state preparation, b12x load format, row-cache prefetch bridge and Prometheus relay, PCIe/RoCE b12x all-reduce through CudaCommunicator, and the Qwen4Exp draft-step attention metadata."
+        },
+        {
+          "pull_request": null,
+          "title": "Qwen3.8-Flash-Next on the extensible KV cache with MTP",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Starts the model on main's extensible KV cache when MTP is enabled, so the draft and target share one page layout."
+        },
+        {
+          "pull_request": null,
+          "title": "MXFP8 warmup through the serving apply_weights path",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "The b12x warmup unit test applies MXFP8 weights through the serving path instead of a bare kernel call, so a weight-layout regression fails the test."
+        },
+        {
+          "pull_request": null,
+          "title": "Causal-conv1d hoist and GDN spec-decode metadata fastpaths",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Hoists the causal-conv1d launch out of the GDN decode loop and adds the uniform-spec-decode metadata fastpath (VLLM_GDN_SPEC_DECODE_METADATA_FASTPATH) with parity to the generic builder."
+        },
+        {
+          "pull_request": null,
+          "title": "DeepSeek V4.1 MXFP4-CSF on multi-node GB10",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Starts the MXFP4-CSF experts on a multi-node GB10 deployment by sizing the CSF staging buffers from the composite plan."
+        },
+        {
+          "pull_request": null,
+          "title": "Adaptive V4.1 decode rows on SM12x",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Handles adaptive-verification decode row counts in the SM12x sparse indexer and its profile gather."
+        },
+        {
+          "pull_request": null,
+          "title": "Bound unsharded profile gather scratch",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Caps the unsharded prefill gather workspace at one compressed context per scheduled request."
+        },
+        {
+          "pull_request": null,
+          "title": "Skip the profile-run split limit under expandable segments",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "An upstream bugfix carried on the branch: expandable segments do not need the profile-run split cap."
+        },
+        {
+          "pull_request": null,
+          "title": "Legacy b12x GEMM warmup for adaptive verification",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Prepares the legacy b12x GEMMs before DSpark adaptive verification runs, so the first verified step does not compile kernels."
+        },
+        {
+          "pull_request": null,
+          "title": "YaRN MTP draft takes the target's max_model_len when its cache covers it",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "A target served past its checkpoint context through a YaRN hf_overrides shares those rope parameters with its MTP draft (#58080) while max_position_embeddings stays target-only (#63909), so the draft kept the checkpoint's length and draft-prefill capture failed QSA's sequence limit. A shared-position YaRN draft now takes the target's length when original x factor covers it."
+        },
+        {
+          "pull_request": null,
+          "title": "b12x winner artifacts transferred as the object file alone",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only `<key>.o` since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a `.json` manifest no rank writes."
         },
         {
           "pull_request": null,
@@ -81,17 +165,31 @@
       "changes": [
         {
           "pull_request": null,
+          "title": "SM110/SM12x trtllm_utils AOT build",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Builds the trtllm_utils module for SM110 and SM12x in the AOT provider, so the GB10 image links the same kernels the JIT path compiles."
+        },
+        {
+          "pull_request": null,
+          "title": "Activation layout from the composite plan's capacity variant",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Reads the activation layout from the composite plan's capacity variant instead of a fixed shape, so a plan with a different capacity still describes its layout."
+        },
+        {
+          "pull_request": null,
           "title": "GB10 DSV4.1 decode split policy and NVFP4 CSF scale defaults",
           "inclusion": "branch",
           "commits": 2,
-          "note": "The two GB10-specific tips of local-inference-lab/flashinfer's karmic-kraken GB10 line, replayed clean onto main 1d76585b1: three DSV4.1 decode splits on the 48-SM GB10 (mla/kernel.py) and CSF scale defaults on GB10 for the measured NVFP4 contract (fused_moe/_tuning.py)."
+          "note": "The two GB10-specific tips of local-inference-lab/flashinfer's karmic-kraken GB10 line, replayed clean onto main 86c9f67a2d: three DSV4.1 decode splits on the 48-SM GB10 (mla/kernel.py) and CSF scale defaults on GB10 for the measured NVFP4 contract (fused_moe/_tuning.py)."
         },
         {
           "pull_request": null,
           "title": "C S3-FIFO host row cache for disk PLE/Engram tables",
           "inclusion": "branch",
           "commits": 12,
-          "note": "The twelve row-cache commits developed under local-inference-lab/flashinfer#44, replayed clean onto main 1d76585b1: the row-cache core, the caller-gated DiskTable.prefetch and host row-id helpers, and the prefetch telemetry commits. The upstream pull request later grew beyond these twelve; the lock carries exactly the audited set."
+          "note": "The twelve row-cache commits developed under local-inference-lab/flashinfer#44, replayed clean onto main 86c9f67a2d: the row-cache core, the caller-gated DiskTable.prefetch and host row-id helpers, and the prefetch telemetry commits. The upstream pull request later grew beyond these twelve; the lock carries exactly the audited set."
         },
         {
           "pull_request": null,
@@ -99,6 +197,34 @@
           "inclusion": "branch",
           "commits": 1,
           "note": "Ports the log-sum-exp output contract from local-inference-lab/b12x#374 to FlashInfer's existing packed sparse attention API."
+        },
+        {
+          "pull_request": "local-inference-lab/flashinfer#191",
+          "title": "W4A8 inline 1-bit CSF staging and register-direct decode",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Optimizes the W4A8 compact MoE: inline 1-bit CSF staging, register-direct decode and the matching compact-projection kernels."
+        },
+        {
+          "pull_request": "local-inference-lab/flashinfer#193",
+          "title": "SM121 TC-GEMV, DSMEM split-K, router split-K and W4A8 PDL",
+          "inclusion": "branch",
+          "commits": 2,
+          "note": "Optimizes SM121 TC-GEMV loads, DSMEM split-K for the WO projection, the router split-K cap and W4A8 PDL, then cleans up the v4 load helper, PDL coherence and the SM121 DSMEM validator."
+        },
+        {
+          "pull_request": null,
+          "title": "Autotuning race batches bounded by live device bytes",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "Restores the race memory budget that local-inference-lab/flashinfer 827ffc27b dropped when it pipelined preparation: a batch stops admitting candidates once its live bytes, champion included, exceed race_budget or half the free device memory at race start. Without it the w4a16 moe.decode race held up to 32 materialised candidates and ran a 95 GiB RTX PRO 6000 out of memory after the 72 GiB model loaded."
+        },
+        {
+          "pull_request": null,
+          "title": "Object-only peer artifact cache",
+          "inclusion": "branch",
+          "commits": 1,
+          "note": "local-inference-lab/flashinfer 827ffc27b removed cache_integrity.valid_object with the object manifests but left preparation/artifacts.py importing it, so importing the peer cache raised ImportError and vLLM disabled the cross-rank winner exchange on every multi-rank group. An artifact is now the compiler's object file alone, matching the compiler's own cache rule."
         }
       ]
     }

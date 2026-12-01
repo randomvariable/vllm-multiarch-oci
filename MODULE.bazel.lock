@@ -295,7 +295,7 @@
         "bzlTransitiveDigest": "XSzcTcOvJmZivwj2/hWD9i65/D03rTP30mZBZJAw5gc=",
         "usagesDigest": "TbToXvRwiI8PsHdrsxGPuPfbejspkLY+sFzGYsHqeN4=",
         "recordedInputs": [
-          "FILE:@@//profiles/vllmb12x/profile.json c28026e4c965c38ab69759aff6ad6113c94f2ee6250e2a6864249866f25542fb"
+          "FILE:@@//profiles/vllmb12x/profile.json c86eb48688aaa1428ffa2a57f866b0e166a2a5b8565778fbe049cb2d0d3d90c6"
         ],
         "generatedRepoSpecs": {
           "vllmb12x_cutlass": {
@@ -335,7 +335,7 @@
             "repoRuleId": "@@//bazel:sources.bzl%_pinned_source_repository",
             "attributes": {
               "remote": "https://github.com/randomvariable/flashinfer.git",
-              "commit": "46932c8f0c14edfc4ff6a767206e25c8d9dbe529",
+              "commit": "33d8076dbeab09a2d79c7a08b64935a7c4f28eee",
               "recursive_init_submodules": true,
               "patches": [],
               "cargo_vendor": false,
@@ -439,7 +439,7 @@
             "repoRuleId": "@@//bazel:sources.bzl%_pinned_source_repository",
             "attributes": {
               "remote": "https://github.com/randomvariable/vllm.git",
-              "commit": "3c2529b7985f77f8d85d454df70c8ececf96ca9c",
+              "commit": "1d9734f406a40d9715de34849717b158e36eb2be",
               "recursive_init_submodules": true,
               "patches": [
                 "@@//third_party:vllm_flash_attn_cute_namespace.patch"
@@ -496,7 +496,7 @@
             "repoRuleId": "@@//bazel:sources.bzl%_pinned_source_repository",
             "attributes": {
               "remote": "https://github.com/vllm-project/FlashKDA.git",
-              "commit": "9d9e928edc42475a67a523dd37814540d105f51c",
+              "commit": "a32181e2efebb75d500912a53a98b8b2a6866e03",
               "recursive_init_submodules": true,
               "patches": [],
               "cargo_vendor": false,

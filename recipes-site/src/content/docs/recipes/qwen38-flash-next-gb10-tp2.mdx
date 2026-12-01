@@ -1,50 +1,46 @@
 ---
-title: Qwen3.8 Flash Next on two DGX Spark systems
-description: The tested two-node Qwen3.8-Flash-Next-NVFP4 deployment recipe.
+title: Qwen3.8 Flash Next FP4 on two DGX Spark systems
+description: The two-node Qwen3.8-Flash-Next FP4 deployment recipe.
 sidebar:
   label: Qwen3.8 Flash Next
 ---
 
 import BenchmarkPanel from "../../../components/BenchmarkPanel.astro";
 
-<p class="eyebrow">Runtime recipe · Qwen3.8 Flash Next</p>
+<p class="eyebrow">Runtime recipe · Qwen3.8 Flash Next FP4</p>
 
-This is the public, parameterized form of the two-node NVIDIA DGX Spark deployment I run for Qwen3.8-Flash-Next-NVFP4. Its image contains the pinned [`local-inference-lab/vLLM`](https://github.com/local-inference-lab/vllm) fork rather than an arbitrary upstream vLLM release. The recipe fixes the model revision, engine flags, environment, topology, and the image the configuration was accepted on. You supply the details that belong to your cluster or Docker hosts.
+This is the public, parameterized form of the two-node NVIDIA DGX Spark deployment I run for NVIDIA's `nvidia/Qwen3.8-Flash-Next-FP4-Local` checkpoint. The recipe fixes the model revision, engine flags, environment, topology, and the image it is published against. You supply the details that belong to your cluster or Docker hosts.
 
-<div class="release-strip" aria-label="Recipe validation status">
-  <span>Accepted runtime</span>
-  <code>0.29.0+rv.mxfp8.mtp.0a6739845a32.965e748f74fe.c6f1c3f3e582</code>
-  <a href="#recipe-builder-title">Configure</a>
-</div>
+:::caution[Not yet run on this image]
+The live two-node group serves this checkpoint revision on an older image whose vLLM is the local-inference-lab fork. This recipe is ported to the image it is published against, whose vLLM is upstream main plus our port. The same checkpoint, loader, PLE mode and autotuning booted and served on this image on one RTX PRO 6000 ([the single-node recipe](../qwen38-flash-next-rtx6000-tp1/)). This two-node form has not booted on it yet, so its validation status is unverified.
+:::
 
 <dl class="fact-grid">
-  <div><dt>Model</dt><dd>local-inference-lab/Qwen3.8-Flash-Next-NVFP4</dd></div>
-  <div><dt>Model revision</dt><dd>60215d26cf5e42c2db6128774032d57fc62678da</dd></div>
+  <div><dt>Model</dt><dd>nvidia/Qwen3.8-Flash-Next-FP4-Local</dd></div>
+  <div><dt>Model revision</dt><dd>b9ce18a6887e18c089fdea8509a33e63429a3300</dd></div>
   <div><dt>Topology</dt><dd>2 nodes · TP=2 · one DGX Spark per rank</dd></div>
-  <div><dt>Context</dt><dd>1,048,576 tokens</dd></div>
+  <div><dt>Context</dt><dd>983,040 tokens</dd></div>
 </dl>
 
 ## What is fixed
 
-The recipe preserves the live runtime command and tuning accepted on 2026-09-30: B12X GDN prefill and decode, the B12X linear and MoE backends, buffered InstantTensor loading, NVFP4 weights through `modelopt_mixed`, MTP speculation at depth 3, FP8 KV cache, full and piecewise CUDA graphs capped at a 32-token capture size, GPU utilization `0.74`, eight sequences, an 8,192-token batch budget, decode-aware prefill scheduling, and KV-event publishing from rank zero. It also selects the tested A16 dense-activation path with quantized B12X MXFP8 activations, one-shot RoCE all-reduce limits, the experimental adaptive shared-memory broadcast spin (`VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN=1`, maximum grace 50 ms), and the image's AOT artifacts. The first boot with a 900 ms maximum grace deadlocked one group in B12X preparation; 50 ms booted both groups. One failure does not isolate the spin setting as the cause.
+The recipe keeps the live group's tuning: B12X GDN prefill and decode, the B12X linear and MoE backends, the b12x loader with `modelopt_mixed`, MTP speculation at depth 3, FP8 KV cache, full and piecewise CUDA graphs capped at a 32-token capture size, GPU utilization `0.66`, eight sequences, an 8,192-token batch budget, decode-aware prefill scheduling, up to 999 images per prompt, and KV-event publishing from rank zero. It also selects the A16 dense-activation path with quantized B12X MXFP8 activations, one-shot RoCE all-reduce limits, the adaptive shared-memory broadcast spin (`VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN=1`, maximum grace 50 ms), and the image's AOT artifacts.
 
-Two things changed at this cut, and both trace back to the checkpoint.
+Porting the group to this image changed three values, each argued in the recipe:
 
-**The weights moved.** The accepted revision is `60215d26cf5e`: QAD step 5500 with PLE step 1000 (branch `qad-step5500-ple1000`), pinned by commit so a branch move cannot silently change what is served. Its MTP draft experts are MXFP8 - E4M3 weights with UE8M0 scale factors - while the target experts stay NVFP4. That requires native B12X MXFP8 MoE; without it `--moe-backend b12x` rejects the draft at kernel selection. The live rank-0 log shows what was chosen: `Using 'B12X' NvFp4 MoE backend`, `Using 'B12X_MXFP8' MxFp8 MoE backend (user-requested)`, and nothing on Marlin. At TP=2 the 640-wide MTP experts shard to 320 per rank, and B12X runs them at 320: UE8M0 scales cover 32-wide K blocks, and 32-aligned intermediate sizes use separate up and gate descriptors, so no padding is prepared.
-
-**The memory budget moved with them.** Step 5500 loads 42.77 GiB per rank against 40.32 GiB at step 4000, and at `0.76` the startup profile pass froze two GB10 hosts with no kernel log. `0.74` hands back 2.48 GiB of the node's 123.79 GiB and restores the absolute headroom step 4000 had. Measured on the live ranks after the change: one group reports 24.78 GiB of KV cache memory, 3,414,080 tokens, 3.26x concurrency for a full-window request; the other reports 25.29 GiB, 3,483,537 tokens, 3.32x. That spread is node memory state at boot, not a configuration difference.
-
-The image those ranks run is published by this repository as [v20261001.1](https://github.com/randomvariable/vllm-multiarch-oci/releases/tag/v20261001.1): vLLM `0a6739845a32` on `dev/rv-mxfp8-mtp` and B12X `965e748f74fe` on `feat/mxfp8-moe`, digest `sha256:43aaf6d1b5e0…dae6cbde`. It is the default image the deployment flow offers for this recipe.
+- **The GDN decode kernel moves into `additional-config`.** `--gdn-decode-kernel` does not exist on this vLLM; the selection is the `gdn_decode_kernel` key.
+- **The window is 983,040 tokens, not 1,048,576.** This image sizes the KV cache after warmup and keeps the activation peak and a margin free. On one RTX PRO 6000 the same checkpoint no longer fit a 1,048,576-token request. Whether the full window fits across two GB10 ranks is unmeasured, so the recipe takes the measured-safe value.
+- **The MTP policy is the profile's.** The live command passes a bare `{"method":"mtp","num_speculative_tokens":3}`; the recipe adopts the profile's draft and rejection sampling and its B12X draft experts.
 
 Two settings deserve attention because they are not interchangeable with defaults.
 
-The PLE tables live in page-locked host memory. `--additional-config '{"ple_table_memory":"ram"}'` copies the roughly 26.8 GiB of n-gram tables (13.41 GiB per rank at TP=2) from the checkpoint's safetensors once at boot. Disk mode — the io_uring `DiskTable` reading rows by byte offset on every forward pass — was retired on 2026-09-22 after the recurring asynchronous `cudaErrorIllegalAddress` class surfaced through its synchronize point on prefix-cache-resumed requests; that fault spans both PLE modes and both image cuts tested, so it is tracked as an open engine issue rather than a mode defect. The loader must still be `instanttensor`, and the published model directory must stay local and readable for every load and restart.
+The PLE tables are read from disk. `--additional-config '{"ple_table_memory":"disk",...}'` maps to the b12x io_uring `DiskTable`, which reads n-gram rows from the snapshot by byte offset through a 4 GB host row pool, with next-step prefetch on. This needs a file-backed loader: the b12x loader registers each PLE tensor by (path, offset) rather than materialising it. The published model directory must therefore stay local and readable for the process lifetime, not only at load.
 
-Two environment controls need care. Never set `CUDA_LAUNCH_BLOCKING`: b12x does not function with synchronous kernel launches. `VLLM_QWEN3_8_PREFILL_COALESCE` is opt-in and functional only from the current cycle pin, which wires the prefill checkpoint blocks into the NVIDIA GDN decoder; on earlier cuts that already carry the coalesce feature, setting it aborts boot with "all mamba groups must share cache scheduling parameters".
+Never set `CUDA_LAUNCH_BLOCKING`: b12x does not function with synchronous kernel launches.
 
-The context comes from a YaRN override. The checkpoint declares `max_position_embeddings` 262,144 with `rope_type` `default`, so the 1,048,576-token window is a 4x override applied through `--hf-overrides`. The override must repeat the scaled length in `max_position_embeddings` as well as carrying the rope parameters: `_get_and_verify_max_len` multiplies the derived length by the rope factor only for rope types outside a list that includes `yarn`, because Transformers' own `_compute_yarn_parameters` treats `max_position_embeddings` as already scaled. Omit that key and the engine stops at ModelConfig with "User-specified max_model_len (1048576) is greater than the derived max_model_len". `VLLM_ALLOW_LONG_MAX_MODEL_LEN` is deliberately unset: it would downgrade that error to a warning instead of declaring the length the rope code assumes. The override also keeps `mrope_section` and `mrope_interleaved`, because `get_rope()` only preserves M-RoPE, which the vision position ids need, when `mrope_section` is present. Serving this at 1M tokens also requires vLLM `5a70cefff7e0` or later: earlier revisions did not pass the override into the MTP draft model, so the draft stayed at 262,144 and rejected a full-length prefill.
+The context comes from a YaRN override. The checkpoint declares `max_position_embeddings` 262,144 with `rope_type` `default`, so the window is a 4x override applied through `--hf-overrides`, which the resolver derives from `max-model-len`. The override repeats the scaled length in `max_position_embeddings` as well as carrying the rope parameters: `_get_and_verify_max_len` multiplies the derived length by the rope factor only for rope types outside a list that includes `yarn`, because Transformers' own `_compute_yarn_parameters` treats `max_position_embeddings` as already scaled. `VLLM_ALLOW_LONG_MAX_MODEL_LEN` is deliberately unset: it would downgrade that check to a warning instead of declaring the length the rope code assumes. The override keeps `mrope_section` and `mrope_interleaved`, because `get_rope()` only preserves M-RoPE, which the vision position ids need, when `mrope_section` is present. On this image the MTP draft shares that YaRN override but not the target's `max_position_embeddings`; the engine raises the draft's length to the target's when `original × factor` covers it, so draft-prefill CUDA graph capture accepts the full window.
 
-This is the shape I run twice. The live LeaderWorkerSet carries `replicas: 2`, so two independent TP=2 groups share one InferencePool and the endpoint picker chooses between two rank-zero APIs. The generated manifest stays at one group - that is the smallest deployment this recipe can claim to have validated end to end - but it selects this recipe, so the launcher adds the flags prefix-aware routing needs regardless: `--enable-scale-out` and `--kv-events-config` on rank zero only, publishing on the 5556 / 5559 pair `launch.topology.kv_events` declares. [How inference request routing works](/vllm-multiarch-oci/explanation/llm-d-request-path/) covers what the router does with those events and why publishing from the headless rank would silently break prefix accounting.
+This is the shape I run twice. The live LeaderWorkerSet carries `replicas: 2`, so two independent TP=2 groups share one InferencePool and the endpoint picker chooses between two rank-zero APIs. The generated manifest stays at one group, the smallest shape the recipe describes, but it selects this recipe, so the launcher adds the flags prefix-aware routing needs regardless: `--enable-scale-out` and `--kv-events-config` on rank zero only, publishing on the 5556 / 5559 pair `launch.topology.kv_events` declares. [How inference request routing works](/vllm-multiarch-oci/explanation/llm-d-request-path/) covers what the router does with those events and why publishing from the headless rank would silently break prefix accounting.
 
 This is the LWS configuration I run. The Docker target uses the same engine definition, but I have not run it on two separate hosts.
 
@@ -73,8 +69,8 @@ Requests enter at rank zero and collectives cross the secondary network; the sha
 
 ## Before applying output
 
-- Each GPU node needs at least 130 GiB free on the model path. The checkpoint's tensor payload is about 99 GiB; ram mode reads it once at boot, so the published root must stay local and readable for every load and restart.
+- Each GPU node needs at least 130 GiB free on the model path. The checkpoint's index references 95.17 GiB of tensors; disk PLE reads them for the process lifetime, so the published root must stay local and readable while serving.
 - For Kubernetes, complete the <a href={`${import.meta.env.BASE_URL}guides/cluster-prerequisites/`}>cluster prerequisite checklist</a> and confirm the NVIDIA runtime, LWS controller, CNI, Multus, and RDMA allocator are ready.
 - For Docker, synchronize the model on both hosts before starting either serving container. Start rank zero first, then let the worker's rendezvous check succeed before its headless server starts.
 - Stop a GB10 serving container gracefully with a 120-second timeout. Long kernel execution is not grounds for force-killing a GPU process.
-- A digest-qualified latest image is newer, not equivalent to the validated recipe image. Selecting it changes the validation status shown by the generator.
+- This recipe names no validated image; it has not booted on the image it is published against. Treat any image you select as unverified for it.

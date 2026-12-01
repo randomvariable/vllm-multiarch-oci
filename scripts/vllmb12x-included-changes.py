@@ -75,6 +75,16 @@ def validate(manifest: dict[str, Any], lock: dict[str, Any]) -> None:
                 f"but the lock selects {lock[key]!r}"
             )
         for change in component["changes"]:
+            # The site page is MDX, where a bare < or { opens JSX or an
+            # expression and fails the build, and GitHub hides a bare <tag> in
+            # the README. Code spans render both literally.
+            for field in ("title", "note"):
+                prose = re.sub(r"`[^`]*`", "", change.get(field) or "")
+                if any(character in prose for character in "<{}"):
+                    raise RuntimeError(
+                        f"{MANIFEST} {change['title']!r} {field} has <, {{ or }} outside "
+                        "a `code span`; the recipe site's MDX build rejects it"
+                    )
             if change["inclusion"] != "patch":
                 continue
             patch = change["patch"]

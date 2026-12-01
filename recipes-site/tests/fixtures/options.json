@@ -1654,7 +1654,7 @@
           "glm53-flash": "GLM-5.3-Flash uses temperature 1.0 and top_p 0.95 from its source launcher.",
           "ds4-flash": "DeepSeek-V4-Flash uses temperature 1.0 and top_p 0.95 from its source launcher.",
           "ds4-vision": "DeepSeek-V4-Flash Vision uses temperature 1.0 and top_p 0.95 from its source launcher.",
-          "ds41-flash": "DeepSeek-V4.1-Flash uses temperature 1.0 and top_p 0.95 from its source launcher.",
+          "ds41-flash": "DeepSeek-V4.1-Flash uses temperature 1.0 and top_p 1.0, the sampling the DeepSeek-V4.1-Flash-1017 model card recommends; the first V4.1-Flash card allowed top_p 0.95 or 1.0 and the profile used 0.95.",
           "mimo26-flash": "MiMo-V2.6-Flash uses temperature 1.0 and top_p 0.95 from its source launcher; top_p 1.0 makes the model ramble."
         }
       },
@@ -2574,6 +2574,14 @@
           "glm53-flash": "GLM-5.3-Flash sets 0 because reserving the 84 MB maximum lowered 32k prefill from 14,439 to 13,963 tok/s and C12 DFlash verifier throughput from 350.60 to 339.38 steps/s, as recorded in the vLLM source."
         }
       },
+      "VLLM_GLM53_KDA_MXFP8_ACTIVATION_MODE": {
+        "group": "precision",
+        "summary": "Activation precision of the GLM-5.3 KDA projections stored as B12X MXFP8. auto (default) follows VLLM_B12X_MXFP8_ACTIVATION_MODE, which runs calls above 8 rows W8A8; a16 keeps BF16 activations (W8A16) for every call; prefill does so for calls of at least 128 rows and leaves shorter calls to auto. Read by vLLM from PR 1027 on.",
+        "why": "Quantizing the activations of these projections to MXFP8 during a long prefill costs long-context recall when the small gating and indexer layers are BF16. B12X runs prefill-sized W8A16 MXFP8 calls as a BF16 GEMM over the expanded weight (FlashInfer PR 15), about 1% of prefill time, while decode-sized W8A16 calls are 2-3x slower than W8A8, so prefill limits BF16 activations to prefill-sized calls.",
+        "presets": {
+          "glm53-tp2": "The glm53-tp2 preset sets prefill with the qad2-kda-w8a16-csf checkpoint revision (official BF16 KDA gates, indexer and kv_b). On a 516K-token lookup test (16 hard records, temperature 1, about 3000 samples) recall rose from 76.5% (auto) to 79.6%; the cold 516K prefill took 52.9 s. Images whose vLLM lacks the variable keep the earlier revision through the preset fallback."
+        }
+      },
       "VLLM_GLM53_MTP_DRAFT_HEAD": {
         "group": "speculation",
         "summary": "Selects the vocabulary head used only for GLM-5.3 MTP draft logits; bf16 (default) shares the target head, nvfp4 builds a private NVFP4 copy run by a W4A16 GEMM. The verifier keeps the BF16 target head, so quantization can change only proposal acceptance, not output distribution.",
@@ -2581,6 +2589,7 @@
           "glm53-flash": "GLM-5.3-Flash sets nvfp4, the private NVFP4 draft vocabulary head of the GLM MTP recipe (runtime/README.md)."
         },
         "presets": {
+          "glm53-tp2": "The glm53-tp2 preset sets bf16: its qad2-kda-w8a16-csf checkpoint stores the trained LM head in MXFP8, from which the private NVFP4 draft copy cannot be built, so the drafter shares the target head. Images on the earlier revision (preset fallback) keep the profile's nvfp4.",
           "glm53-dgx-spark-x2": "The DGX Spark hardware profile sets bf16: the BF16 draft head shares the target's vocabulary head, and an NVFP4 copy would cost memory the KV cache needs.",
           "glm53-csf-tp8": "The glm53-csf-tp8 preset sets nvfp4: the MTP layer drafts with a W4A16 NVFP4 copy of the vocabulary head.",
           "glm53-csf-tp6": "The glm53-csf-tp6 preset sets nvfp4: the MTP layer drafts with a W4A16 NVFP4 copy of the vocabulary head."
@@ -2927,6 +2936,88 @@
         "why": "A 1,000,000-token prefill exceeds the engine's own watchdog window; 1800 s is the accepted budget for one step, measured on the accepted group."
       }
     },
+    "deepseek-v41-flash-gb10-tp4": {
+      "PYTHONPATH": {
+        "group": "runtime",
+        "summary": "sys.path entries the engine's children inherit, the venv plus the CuTe DSL packages.",
+        "why": "nvidia-cutlass-dsl ships a .pth to put its dsl_packages directory, which holds the cutlass package, on sys.path, and that .pth does not take effect in this image's venv. The b12x RoCE all-reduce probe needs cutlass, so without this variable VLLM_ENABLE_ROCE_ALLREDUCE=1 raises during distributed init instead of voting RoCEnante off."
+      },
+      "HF_HUB_OFFLINE": {
+        "group": "model",
+        "summary": "Refuse any hub request; the checkpoint is already on the node.",
+        "why": "The launcher fetches, verifies and stages the CSF container before the engine starts, so a request out to huggingface.co at load time would mean the staged directory was not used. The same reason gives TRANSFORMERS_OFFLINE its value."
+      },
+      "TRANSFORMERS_OFFLINE": {
+        "group": "model",
+        "summary": "Refuse any hub request from the tokenizer and processor loaders.",
+        "why": "transformers resolves tokenizer assets independently of vLLM's model fetch, so offline must be asserted on both paths."
+      },
+      "VLLM_DCP_ROCENANTE": {
+        "group": "kernels",
+        "summary": "Route eligible decode-context-parallel collectives through RoCEnante.",
+        "why": "DCP gathers and reduce-scatters the compressed KV across the four ranks on every decode step; RoCEnante's prepared RoCE collectives carry the eligible ones, and unsupported tensors keep NCCL dispatch."
+      },
+      "VLLM_DS41_DCP_SHARD_INDEX": {
+        "group": "kernels",
+        "summary": "Shard the FP8 indexer cache across the DCP ranks.",
+        "why": "With DCP the compressed KV is already sharded; sharding the indexer's FP8 cache too keeps each rank's share of the 1M-token window within its memory."
+      },
+      "B12X_ROW_CACHE_BYTES": {
+        "group": "memory",
+        "summary": "The host row pool the Engram disk tables read through.",
+        "why": "With engram-config disk_offload the Engram rows stay in the checkpoint files; this is the host-side byte budget that caches them."
+      },
+      "B12X_ROW_CACHE_TIER": {
+        "group": "memory",
+        "summary": "Keep the Engram row pool in host RAM.",
+        "why": "Paired with B12X_ROW_CACHE_BYTES; the live deployment keeps the pool on the host tier."
+      },
+      "B12X_WEIGHTS_COMPILE_WORKERS": {
+        "group": "runtime",
+        "summary": "One B12X compiler worker for the weights stage.",
+        "why": "GPU memory is the nodes' RAM, so host-side compiler processes count against the same budget; one worker per stage keeps the compile peak bounded."
+      },
+      "B12X_STATE_COMPILE_WORKERS": {
+        "group": "runtime",
+        "summary": "One B12X compiler worker for the state stage.",
+        "why": "As for the weights stage: host compilers share the unified memory budget."
+      },
+      "B12X_BIND_COMPILE_WORKERS": {
+        "group": "runtime",
+        "summary": "One B12X compiler worker for the bind stage.",
+        "why": "As for the weights stage: host compilers share the unified memory budget."
+      },
+      "VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN": {
+        "group": "kernels",
+        "summary": "Opt in to adaptive waits in vLLM's shared-memory broadcast.",
+        "why": "Readers otherwise spin on sched_yield(), which keeps every TP rank's threads runnable on GB10 and starves anything else in the container's CPU group."
+      },
+      "VLLM_SHM_BROADCAST_ADAPTIVE_MAX_GRACE_MS": {
+        "group": "kernels",
+        "summary": "Ceiling on one adaptive shared-memory broadcast wait, in milliseconds.",
+        "why": "50 ms is the maximum grace the GB10 deployments boot with; a 900 ms ceiling deadlocked a group in B12X preparation."
+      },
+      "VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS": {
+        "group": "runtime",
+        "summary": "Watchdog budget for one execute_model step, in seconds.",
+        "why": "A near-1M-token prefill across four GB10 ranks exceeds the engine's own window, and the timeout kills an engine that is still making progress."
+      },
+      "CUDA_ENABLE_COREDUMP_ON_EXCEPTION": {
+        "group": "kernels",
+        "summary": "Ask the CUDA driver for a core dump when a kernel faults.",
+        "why": "Capture the faulting GPU context without attaching a debugger to a live worker."
+      },
+      "CUDA_COREDUMP_FILE": {
+        "group": "kernels",
+        "summary": "Path template for the faulting-context core dumps.",
+        "why": "Written to /cache, node-local persistent NVMe, so the dump survives the pod that produced it."
+      },
+      "CUDA_COREDUMP_GENERATION_FLAGS": {
+        "group": "kernels",
+        "summary": "Dump only the faulted contexts, compressed.",
+        "why": "faulted_contexts_only and gzip_compress keep a dump small enough to keep."
+      }
+    },
     "qwen38-27b": {
       "FLASHINFER_CUDA_ARCH_LIST": {
         "group": "kernels",
@@ -2975,25 +3066,25 @@
         "summary": "Refuse any hub request from the tokenizer and processor loaders.",
         "why": "transformers resolves tokenizer and chat-template assets independently of vLLM's model fetch, so offline must be asserted on both paths: the required_files list names them precisely so a truncated snapshot fails in the launcher rather than at model load."
       },
-      "INSTANTTENSOR_BUFFER_SIZE": {
-        "group": "runtime",
-        "summary": "Size of one InstantTensor read buffer, 1.25 GiB.",
-        "why": "Direct GPU reads for the 99 GiB tensor payload, sized so one buffered read covers a shard's worth of weights without pinning the whole file."
+      "B12X_ROW_CACHE_BYTES": {
+        "group": "memory",
+        "summary": "The host row pool the disk PLE table reads through.",
+        "why": "The DiskTable serves n-gram rows from the snapshot; this is the host-side byte budget it caches, far below what the RAM mode would page-lock."
       },
-      "INSTANTTENSOR_CONCURRENCY": {
-        "group": "runtime",
-        "summary": "Concurrent InstantTensor read streams.",
-        "why": "One stream at a time keeps the node's NVMe queue depth shared with the PLE table's boot copy instead of competing with it."
+      "B12X_ROW_CACHE_TIER": {
+        "group": "memory",
+        "summary": "Keep the disk-PLE row pool in host RAM.",
+        "why": "Paired with B12X_ROW_CACHE_BYTES; on GB10 the host and GPU share memory, and the host tier is the one the live deployment runs."
       },
-      "INSTANTTENSOR_IO_DEPTH": {
-        "group": "runtime",
-        "summary": "Outstanding I/O requests per InstantTensor stream.",
-        "why": "Three deep is the accepted pairing with a single stream on the node-local NVMe of a GB10 host."
+      "VLLM_PLE_PREFETCH": {
+        "group": "memory",
+        "summary": "Prefetch the next step's PLE rows into the host row pool.",
+        "why": "The prefetcher is caller-gated and this variable is its only switch. The row cache serves the synchronous disk-PLE lookups whether or not it is set; prefetch moves the n-gram row reads ahead of the step that needs them."
       },
       "VLLM_B12X_MXFP8_ACTIVATION_MODE": {
         "group": "kernels",
         "summary": "Quantized activations for the B12X MXFP8 layers.",
-        "why": "The live deployment quantizes the B12X MXFP8 activations; a16 dense plus quantized MXFP8 is the accepted pair for this checkpoint. The rank-0 boot log is the evidence: B12X for the NVFP4 target experts, B12X_MXFP8 for the MTP draft experts at their unpadded 320-wide TP=2 intermediate."
+        "why": "The live deployment quantizes the B12X MXFP8 activations; a16 dense plus quantized MXFP8 is the pair it runs. The MTP draft experts are the MXFP8 layers this setting reaches."
       },
       "VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN": {
         "group": "kernels",
@@ -3028,10 +3119,15 @@
       "VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS": {
         "group": "runtime",
         "summary": "Watchdog budget for one execute_model step, in seconds.",
-        "why": "A 1,048,576-token prefill on two GB10 ranks exceeds the engine's own window, and the timeout kills an engine that is still making progress."
+        "why": "A near-1M-token prefill on two GB10 ranks exceeds the engine's own window, and the timeout kills an engine that is still making progress."
       }
     },
     "qwen38-flash-next-rtx6000-tp1": {
+      "model-loader-extra-config": {
+        "group": "model",
+        "summary": "Loader settings; here the b12x loader reads through a host bounce buffer.",
+        "why": "The b12x loader's read_mode=auto picks GPUDirect Storage when the GPU lacks host page tables, which a discrete RTX PRO 6000 does, and cuFile then cannot register the checkpoint (cuFile error 5027 on the first scale read). read_mode bounce stages reads through page-locked host memory, so the loader works without GPUDirect Storage."
+      },
       "HOME": {
         "group": "runtime",
         "summary": "The home directory components derive cache paths from.",
@@ -3065,7 +3161,12 @@
       "B12X_ROW_CACHE_TIER": {
         "group": "memory",
         "summary": "Keep the disk-PLE row pool in host RAM.",
-        "why": "Paired with B12X_ROW_CACHE_BYTES; the host tier keeps the GPU budget free for the 1,048,576-token KV cache."
+        "why": "Paired with B12X_ROW_CACHE_BYTES; the host tier keeps the GPU budget free for the 983,040-token KV cache."
+      },
+      "VLLM_PLE_PREFETCH": {
+        "group": "memory",
+        "summary": "Prefetch the next step's PLE rows into the host row pool.",
+        "why": "The prefetcher is caller-gated and this variable is its only switch. The row cache serves the synchronous disk-PLE lookups whether or not it is set, and its counters are published either way; prefetch moves the n-gram row reads ahead of the step that needs them."
       },
       "VLLM_USE_RUST_FRONTEND": {
         "group": "runtime",

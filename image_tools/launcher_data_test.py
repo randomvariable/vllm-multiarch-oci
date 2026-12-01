@@ -135,10 +135,18 @@ NATIVE_ARGS: dict[str, list[str]] = {
         "--kernel-config",
         '{"enable_flashinfer_autotune": false, "linear_backend": "b12x"}',
     ],
-    # The single-node CSF deployment passes no native arguments: every live flag
-    # is a managed option or is derived by the external-cache contract, so this
-    # entry exists to put the recipe under golden and policy coverage.
-    "qwen38-flash-next-rtx6000-tp1": [],
+    # The single-node deployment (the GitOps repository,
+    # src/rv/k8s/clusters/home/llm-d/rtx6000-qwen38-flash-next.yaml); its
+    # bounce read mode is a recipe option.
+    "qwen38-flash-next-rtx6000-tp1": [
+        "--disable-access-log-for-endpoints", "/metrics",
+    ],
+    # The four-node DCP group (the GitOps repository,
+    # src/rv/k8s/clusters/home/llm-d/deepseek-v41-flash.yaml).
+    "deepseek-v41-flash-gb10-tp4": [
+        "--distributed-executor-backend", "mp",
+        "--disable-access-log-for-endpoints", "/metrics,/v1/models",
+    ],
 }
 
 # Shell indirection the accepted deployment's init or serve script interpolated
@@ -421,8 +429,16 @@ class RecipeSchemaTest(unittest.TestCase):
     def test_pinned_revisions_match_the_accepted_manifests(self) -> None:
         expected = {
             "qwen38-flash-next-gb10-tp2": (
-                "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
-                "60215d26cf5e42c2db6128774032d57fc62678da",
+                "nvidia/Qwen3.8-Flash-Next-FP4-Local",
+                "b9ce18a6887e18c089fdea8509a33e63429a3300",
+            ),
+            "qwen38-flash-next-rtx6000-tp1": (
+                "nvidia/Qwen3.8-Flash-Next-FP4-Local",
+                "b9ce18a6887e18c089fdea8509a33e63429a3300",
+            ),
+            "deepseek-v41-flash-gb10-tp4": (
+                "local-inference-lab/DeepSeek-V4.1-Flash-1017-lossless-CSF",
+                "90d665c19e1a9ff2097cc787515e370d86b616f0",
             ),
             "deepseek-v4-flash-vision-gb10-tp2": (
                 "deepseek-ai/DeepSeek-V4-Flash-Vision-Exp",
@@ -454,7 +470,9 @@ class RecipeSchemaTest(unittest.TestCase):
         recipe = launch.load_recipe("qwen38-flash-next-gb10-tp2", root=RECIPE_DIR)
         for key in ("speculative-config", "mode", "draft-tokens", "hf-overrides"):
             self.assertNotIn(key, recipe.options, f"{key} is derived upstream")
-        self.assertEqual(recipe.options["max-model-len"], 1048576)
+        # 983,040, not 1,048,576: this image sizes the KV cache after warmup
+        # (see the recipe's max-model-len comment).
+        self.assertEqual(recipe.options["max-model-len"], 983040)
         # VLLM_ALLOW_LONG_MAX_MODEL_LEN stays unset, as the accepted recipe argues.
         self.assertNotIn("VLLM_ALLOW_LONG_MAX_MODEL_LEN", recipe.environment)
 
@@ -545,6 +563,55 @@ class UpstreamEngineTest(LauncherDataBase):
                 resolver.resolve(recipe.profile, recipe.hardware, argv=["--prefill-policy", "round-robin"],
                                  env={}, root=self.root)
 
+    def test_natively_declared_fork_options_pass_through(self) -> None:
+        # An upstream-lineage vLLM that ports the fork's scheduler declares its
+        # options itself; the recipe's values reach argv instead of being
+        # refused, and options it does not declare are still mapped.
+        recipe = self.recipe("qwen38-flash-next-gb10-tp2")
+        native = frozenset({"prefill-policy", "max-parallel-prefills",
+                            "prefill-compute-share", "prefill-compute-half-life",
+                            "enable-flashinfer-autotune"})
+        with (mock.patch.object(resolver, "installed_upstream_vllm", return_value=True),
+              mock.patch.object(resolver, "installed_engine_fields", return_value=native)):
+            plan = resolver.resolve(recipe.profile, recipe.hardware,
+                                    recipe_layer=recipe_layer(recipe), env={}, root=self.root)
+        self.assertIn("--prefill-policy", plan.argv)
+        self.assertEqual(plan.argv[plan.argv.index("--prefill-policy") + 1], "decode-aware")
+        self.assertNotIn("--gdn-decode-kernel", plan.argv)
+        self.assertEqual(plan.environment["VLLM_GDN_DECODE_KERNEL"], "b12x")
+
+    def test_ds41_disk_engram_in_upstream_form_resolves_on_either_lineage(self) -> None:
+        # The recipe states disk Engram as upstream's engram-config
+        # (disk_offload); a fork-lineage resolver must accept that placement
+        # instead of demanding its own table_memory spelling.
+        recipe = self.recipe("deepseek-v41-flash-gb10-tp4")
+        expected = {"disk_offload": True, "cpu_offload": False, "disk_resident_scales": True}
+        for upstream in (False, True):
+            with self.subTest(upstream=upstream), mock.patch.object(
+                resolver, "installed_upstream_vllm", return_value=upstream
+            ):
+                plan = resolver.resolve(recipe.profile, recipe.hardware,
+                                        recipe_layer=recipe_layer(recipe), env={}, root=self.root)
+                engram = json.loads(plan.argv[plan.argv.index("--engram-config") + 1])
+                self.assertEqual({k: engram[k] for k in expected}, expected)
+
+    def test_engine_field_probe_reads_engine_args(self) -> None:
+        # Four-space `name:` lines outside EngineArgs (module-level try/else,
+        # another class's fields) are not engine options.
+        source = (
+            "try:\n    import x\nexcept ImportError:\n    pass\nelse:\n    y = 1\n"
+            "class Other:\n    gdn_decode_kernel: str = 'b12x'\n"
+            "@dataclass\nclass EngineArgs:\n    prefill_policy: str = 'x'\n\n"
+            "    max_num_seqs: int = 1\n\n    def method(self):\n        try:\n"
+            "            pass\n        finally:\n            pass\n"
+            "def helper():\n    type_hints: dict = {}\n"
+        )
+        with mock.patch.object(resolver, "installed_source", return_value=source):
+            self.assertEqual(resolver.installed_engine_fields(),
+                             frozenset({"prefill-policy", "max-num-seqs"}))
+        with mock.patch.object(resolver, "installed_source", return_value=None):
+            self.assertEqual(resolver.installed_engine_fields(), frozenset())
+
     def test_lineage_probe(self) -> None:
         with mock.patch.object(resolver, "installed_source", return_value=None):
             self.assertFalse(resolver.installed_upstream_vllm())
@@ -585,7 +652,7 @@ class RecipePolicyTest(LauncherDataBase):
         return settings, environment
 
     def test_no_recipe_duplicates_a_policy_layer(self) -> None:
-        specs = resolver.read_yaml(self.root / "options.yaml")
+        specs = resolver.option_specs(self.root)
         for name in RECIPES:
             recipe = self.recipe(name)
             settings, environment = self.policy_layers(recipe)
@@ -625,7 +692,7 @@ class RecipePolicyTest(LauncherDataBase):
 
     def test_no_recipe_carries_an_unmanaged_setting(self) -> None:
         """options keys the resolver would refuse would fail the launch, not this test."""
-        specs = resolver.read_yaml(self.root / "options.yaml")
+        specs = resolver.option_specs(self.root)
         for name in RECIPES:
             for key in self.recipe(name).options:
                 with self.subTest(recipe=name, option=key):

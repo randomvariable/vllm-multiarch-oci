@@ -12,11 +12,11 @@ A change reaches the build in one of two ways. It is either already merged into 
 {/* included-changes:start */}
 ## vLLM
 
-Pinned at [`3c2529b7985f`](https://github.com/randomvariable/vllm/commit/3c2529b7985f77f8d85d454df70c8ececf96ca9c), branched from [`vllm-project/vllm`](https://github.com/vllm-project/vllm) `main`.
+Pinned at [`1d9734f406a4`](https://github.com/randomvariable/vllm/commit/1d9734f406a40d9715de34849717b158e36eb2be), branched from [`vllm-project/vllm`](https://github.com/vllm-project/vllm) `main`.
 
 - **[vllm-project/vllm#68445](https://github.com/vllm-project/vllm/pull/68445)** — Bounded shared-memory broadcast waits
   - Merged into the pinned revision (3 commits).
-  - The stacked #68441, #68444 and #68445 replayed onto main d1ad1088bc: lost wake-up fix, bounded WFET/WAITPKG spin waits, and opt-in adaptive spin time. #68445 lists all three commits.
+  - The stacked #68441, #68444 and #68445 replayed onto main dae5341d4e: lost wake-up fix, bounded WFET/WAITPKG spin waits, and opt-in adaptive spin time. #68445 lists all three commits.
 - **b12x GB10 integration ported from local-inference-lab karmic-kraken** — no upstream pull request
   - Merged into the pinned revision (1 commits).
   - One commit carries the fork's b12x path onto main: V2 runner, worker and engine-core preparation hooks; b12x paged attention, noncausal and GDN backends; Qwen4Exp b12x QSA, PLE, hyperconnection and MTP; PCIe/RoCE all-reduce; row-cache prefetch bridge and Prometheus relay; and upstream #65233, #65240 (MXFP4 CSF experts) and #67236 (NVFP4 draft lm_head on SM121) folded in; the follow-up entry below replaces #65240's host-side scale encoder. Dropped: recurrent boundary checkpoints, DCP-replicated hooks, adaptive-verification cost profiling, the b12x load format and the fork's ParallelLMHead quantization API.
@@ -33,28 +33,82 @@ Pinned at [`3c2529b7985f`](https://github.com/randomvariable/vllm/commit/3c2529b
   - Merged into the pinned revision (1 commits).
   - Ports local-inference-lab's boundary checkpoint cache, admission, endpoint reservations, capture/restore and KV connector hooks onto main, so the LMCache recurrent checkpoint connector resumes follow-up turns. Checkpoint keys cover only tokens below the endpoint under main's hash lookahead. Out of scope: GLM-5-Next, Kimi-K3/KDA, DFlash replay, DCP, LoRA and the fork's prefill-policy scheduler. Also fixes b12x profiling/warm-up hooks running without b12x and an env leak in a carried test.
 - **GB10 decode context parallelism for DeepSeek V4.1** — no upstream pull request
-  - Merged into the pinned revision (4 commits).
+  - Merged into the pinned revision (3 commits).
   - Ports local-inference-lab/vllm#764 to SM12x packed sparse attention and adds legacy GEMM warmup coverage for DSpark adaptive verification. DCP4 shards compressed KV and optionally the FP8 index, while keeping sliding-window KV and compressor state replicated.
 - **Opt-in RoCEnante DCP gather and reduce-scatter** — no upstream pull request
   - Merged into the pinned revision (1 commits).
   - VLLM_DCP_ROCENANTE enables prepared RoCE collectives on the DCP group. Unsupported tensors retain NCCL dispatch.
+- **LIL prefill interleaving and compute-share policy** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Ports local-inference-lab/vllm's --max-parallel-prefills, --prefill-policy, --decode-refill-target, --prefill-compute-share and --prefill-compute-half-life scheduler controls. Unset values keep upstream scheduling.
+- **LIL b12x serving stack for DeepSeek-V4.1 and Qwen3.8 on GB10** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - The fork's remaining serving integration: model-state preparation, b12x load format, row-cache prefetch bridge and Prometheus relay, PCIe/RoCE b12x all-reduce through CudaCommunicator, and the Qwen4Exp draft-step attention metadata.
+- **Qwen3.8-Flash-Next on the extensible KV cache with MTP** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Starts the model on main's extensible KV cache when MTP is enabled, so the draft and target share one page layout.
+- **MXFP8 warmup through the serving apply_weights path** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - The b12x warmup unit test applies MXFP8 weights through the serving path instead of a bare kernel call, so a weight-layout regression fails the test.
+- **Causal-conv1d hoist and GDN spec-decode metadata fastpaths** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Hoists the causal-conv1d launch out of the GDN decode loop and adds the uniform-spec-decode metadata fastpath (VLLM_GDN_SPEC_DECODE_METADATA_FASTPATH) with parity to the generic builder.
+- **DeepSeek V4.1 MXFP4-CSF on multi-node GB10** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Starts the MXFP4-CSF experts on a multi-node GB10 deployment by sizing the CSF staging buffers from the composite plan.
+- **Adaptive V4.1 decode rows on SM12x** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Handles adaptive-verification decode row counts in the SM12x sparse indexer and its profile gather.
+- **Bound unsharded profile gather scratch** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Caps the unsharded prefill gather workspace at one compressed context per scheduled request.
+- **Skip the profile-run split limit under expandable segments** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - An upstream bugfix carried on the branch: expandable segments do not need the profile-run split cap.
+- **Legacy b12x GEMM warmup for adaptive verification** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Prepares the legacy b12x GEMMs before DSpark adaptive verification runs, so the first verified step does not compile kernels.
+- **YaRN MTP draft takes the target's max_model_len when its cache covers it** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - A target served past its checkpoint context through a YaRN hf_overrides shares those rope parameters with its MTP draft (#58080) while max_position_embeddings stays target-only (#63909), so the draft kept the checkpoint's length and draft-prefill capture failed QSA's sequence limit. A shared-position YaRN draft now takes the target's length when original x factor covers it.
+- **b12x winner artifacts transferred as the object file alone** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Restores the cross-rank winner exchange: FlashInfer's CuTe cache has published only `<key>.o` since local-inference-lab/flashinfer 827ffc27b, so the exchange now serves and fetches the object only instead of a `.json` manifest no rank writes.
 - **Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute** — no upstream pull request
   - Applied at build time by `third_party/vllm_flash_attn_cute_namespace.patch`.
   - Packaging repair for this builder's symlink install path, which skips the import rewrite the upstream CMake copy performs. It carries no upstream change.
 
 ## FlashInfer
 
-Pinned at [`46932c8f0c14`](https://github.com/randomvariable/flashinfer/commit/46932c8f0c14edfc4ff6a767206e25c8d9dbe529), branched from [`local-inference-lab/flashinfer`](https://github.com/local-inference-lab/flashinfer) `main`.
+Pinned at [`33d8076dbeab`](https://github.com/randomvariable/flashinfer/commit/33d8076dbeab09a2d79c7a08b64935a7c4f28eee), branched from [`local-inference-lab/flashinfer`](https://github.com/local-inference-lab/flashinfer) `main`.
 
+- **SM110/SM12x trtllm_utils AOT build** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Builds the trtllm_utils module for SM110 and SM12x in the AOT provider, so the GB10 image links the same kernels the JIT path compiles.
+- **Activation layout from the composite plan's capacity variant** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Reads the activation layout from the composite plan's capacity variant instead of a fixed shape, so a plan with a different capacity still describes its layout.
 - **GB10 DSV4.1 decode split policy and NVFP4 CSF scale defaults** — no upstream pull request
   - Merged into the pinned revision (2 commits).
-  - The two GB10-specific tips of local-inference-lab/flashinfer's karmic-kraken GB10 line, replayed clean onto main 1d76585b1: three DSV4.1 decode splits on the 48-SM GB10 (mla/kernel.py) and CSF scale defaults on GB10 for the measured NVFP4 contract (fused_moe/_tuning.py).
+  - The two GB10-specific tips of local-inference-lab/flashinfer's karmic-kraken GB10 line, replayed clean onto main 86c9f67a2d: three DSV4.1 decode splits on the 48-SM GB10 (mla/kernel.py) and CSF scale defaults on GB10 for the measured NVFP4 contract (fused_moe/_tuning.py).
 - **C S3-FIFO host row cache for disk PLE/Engram tables** — no upstream pull request
   - Merged into the pinned revision (12 commits).
-  - The twelve row-cache commits developed under local-inference-lab/flashinfer#44, replayed clean onto main 1d76585b1: the row-cache core, the caller-gated DiskTable.prefetch and host row-id helpers, and the prefetch telemetry commits. The upstream pull request later grew beyond these twelve; the lock carries exactly the audited set.
+  - The twelve row-cache commits developed under local-inference-lab/flashinfer#44, replayed clean onto main 86c9f67a2d: the row-cache core, the caller-gated DiskTable.prefetch and host row-id helpers, and the prefetch telemetry commits. The upstream pull request later grew beyond these twelve; the lock carries exactly the audited set.
 - **SM12x packed sparse attention partial outputs** — no upstream pull request
   - Merged into the pinned revision (1 commits).
   - Ports the log-sum-exp output contract from local-inference-lab/b12x#374 to FlashInfer's existing packed sparse attention API.
+- **[local-inference-lab/flashinfer#191](https://github.com/local-inference-lab/flashinfer/pull/191)** — W4A8 inline 1-bit CSF staging and register-direct decode
+  - Merged into the pinned revision (1 commits).
+  - Optimizes the W4A8 compact MoE: inline 1-bit CSF staging, register-direct decode and the matching compact-projection kernels.
+- **[local-inference-lab/flashinfer#193](https://github.com/local-inference-lab/flashinfer/pull/193)** — SM121 TC-GEMV, DSMEM split-K, router split-K and W4A8 PDL
+  - Merged into the pinned revision (2 commits).
+  - Optimizes SM121 TC-GEMV loads, DSMEM split-K for the WO projection, the router split-K cap and W4A8 PDL, then cleans up the v4 load helper, PDL coherence and the SM121 DSMEM validator.
+- **Autotuning race batches bounded by live device bytes** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - Restores the race memory budget that local-inference-lab/flashinfer 827ffc27b dropped when it pipelined preparation: a batch stops admitting candidates once its live bytes, champion included, exceed race_budget or half the free device memory at race start. Without it the w4a16 moe.decode race held up to 32 materialised candidates and ran a 95 GiB RTX PRO 6000 out of memory after the 72 GiB model loaded.
+- **Object-only peer artifact cache** — no upstream pull request
+  - Merged into the pinned revision (1 commits).
+  - local-inference-lab/flashinfer 827ffc27b removed cache_integrity.valid_object with the object manifests but left preparation/artifacts.py importing it, so importing the peer cache raised ImportError and vLLM disabled the cross-rank winner exchange on every multi-rank group. An artifact is now the compiler's object file alone, matching the compiler's own cache rule.
 {/* included-changes:end */}
 
 ## Keeping this list honest

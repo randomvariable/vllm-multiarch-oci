@@ -1,0 +1,372 @@
+# DeepSeek V4.1 Flash (lossless MXFP4-CSF) on four RoCE-joined GB10 nodes, TP=4
+# with decode context parallelism 4.
+#
+# One file per deployment. `launch`, `docs` and `benchmark` are what
+# `vllm-image launch --recipe deepseek-v41-flash-gb10-tp4` reads; `meta`,
+# `model`, `deployment`, `validation` and `guide` are what the GitHub Pages
+# recipe renders. The recipe's name is this file's stem, which is also
+# `meta.slug` and the selection string the launcher resolves.
+#
+# Selection: the upstream ds41-flash model profile plus our gb10-roce hardware
+# profile, whose RoCE transport, spin budget and sm_121a architecture describe
+# any group of these hosts. The checkpoint is local-inference-lab's lossless
+# MXFP4-CSF container of DeepSeek's 2026-10-17 release -- the profile's own csf
+# variant -- which the launcher stages into a serving directory before the
+# engine starts.
+#
+# Source: the GitOps repository, src/rv/k8s/clusters/home/llm-d/
+# deepseek-v41-flash.yaml (revision 83b5ddef4). That LeaderWorkerSet runs this
+# tuning on four GB10 nodes, but serves a different CSF checkpoint of the same
+# release and runs an older image (sha256 35264261...). This recipe names the
+# public checkpoint and is ported to the image it is published against; it has
+# not been run on it. See validation.
+meta:
+  title: DeepSeek V4.1 Flash MXFP4-CSF, four-node TP=4
+  slug: deepseek-v41-flash-gb10-tp4
+  description: A fixed four-node, one-GB10-per-node DeepSeek-V4.1-Flash deployment with decode context parallelism, disk Engram tables and DSpark speculative decoding.
+model:
+  model_id: local-inference-lab/DeepSeek-V4.1-Flash-1017-lossless-CSF
+  revision: 90d665c19e1a9ff2097cc787515e370d86b616f0
+  served_name: deepseek-v41-flash
+  serves_native_messages: false
+launch:
+  profile: ds41-flash
+  hardware: gb10-roce
+  # No preset: the profile is qualified for four GPUs at TP=4, and the four GPUs
+  # here are on four nodes behind RoCE, so the parallel layout belongs to this
+  # recipe.
+  preset: null
+  options:
+    # The launcher stages the CSF container into a serving directory (symlinked
+    # shards plus a generated index and config) and points the engine at it, so
+    # the engine never sees the repository id.
+    model: /models/deepseek-v41-flash
+    # The profile's csf variant: the lossless MXFP4-CSF container and its loader.
+    revision: 90d665c19e1a9ff2097cc787515e370d86b616f0
+    quantization: mxfp4_csf
+    load-format: mxfp4_csf
+    served-model-name: deepseek-v41-flash
+    port: 8888
+    # Decode context parallelism across the same four ranks: each rank holds a
+    # quarter of the compressed KV, interleaved 64 tokens at a time, which is what
+    # lets a 1,048,576-token window fit four unified-memory nodes.
+    decode-context-parallel-size: 4
+    cp-kv-cache-interleave-size: 64
+    # 64, not the profile's 256: the accepted block size for DCP on GB10.
+    block-size: 64
+    max-model-len: 1048576
+    # 16, not the profile's 32, and a 32-token capture cap, not 128: the
+    # accepted GB10 settings for this model.
+    max-num-seqs: 16
+    max-cudagraph-capture-size: 32
+    # 0.68: GB10 memory is shared with the host, which holds the Engram row pool
+    # and the staging tmpfs. Not the profile's 0.95.
+    gpu-memory-utilization: 0.68
+    # Engram tables stay in the checkpoint files and are read on the host per
+    # step, with their scales disk-resident too, rather than allocated on the
+    # GPU or page-locked in host RAM. This is upstream vLLM's engram-config, the
+    # form the engine on this image reads; it equals the live deployment's.
+    engram-config:
+      disk_offload: true
+      cpu_offload: false
+      disk_resident_scales: true
+    # DSpark with three draft tokens, not the profile's seven, drafted on all
+    # four ranks, with adaptive verification.
+    speculative-config:
+      method: dspark
+      num_speculative_tokens: 3
+      draft_tensor_parallel_size: 4
+      draft_sample_method: probabilistic
+      rejection_sample_method: standard
+      enable_adaptive_verification: true
+    override-generation-config:
+      temperature: 1.0
+      top_p: 0.95
+    language-model-only: true
+    # No kv-cache-dtype: the profile's fp8 applies, the only KV precision the
+    # runtime policy qualifies for ds41-flash. The live engine runs auto (the
+    # model dtype) instead, so the 1M window here holds a smaller cache than the
+    # live one sized; that is part of what is unverified.
+  environment:
+    # Not repeated here because another layer already sets them: the profile
+    # sets OMP_NUM_THREADS, CUDA_DEVICE_MAX_CONNECTIONS, the AOT and standalone
+    # compile switches, the FlashInfer sampler and the multi-stream GEMM
+    # threshold; gb10-roce sets the NCCL, RoCE, spin-limit, PCIe-off and
+    # architecture list.
+    #
+    # nvidia-cutlass-dsl's .pth does not take effect in this image's venv and
+    # RoCEnante needs it: see docs.PYTHONPATH.
+    PYTHONPATH: /opt/venv/lib/python3.12/site-packages:/opt/venv/lib/python3.12/site-packages/nvidia_cutlass_dsl/dsl_packages
+    VLLM_PLUGINS: ""
+    HF_HOME: /models
+    HF_HUB_OFFLINE: "1"
+    TRANSFORMERS_OFFLINE: "1"
+    # DCP collectives over RoCEnante, with the FP8 index sharded across the DCP
+    # ranks. See docs.VLLM_DCP_ROCENANTE and docs.VLLM_DS41_DCP_SHARD_INDEX.
+    VLLM_DCP_ROCENANTE: "1"
+    VLLM_DS41_DCP_SHARD_INDEX: "1"
+    VLLM_MXFP8_LM_HEAD: "1"
+    # The Engram disk tables read through this host row pool. See
+    # docs.B12X_ROW_CACHE_BYTES.
+    B12X_ROW_CACHE_BYTES: "1GB"
+    B12X_ROW_CACHE_TIER: host
+    # One B12X compiler worker per stage: host memory is GPU memory here.
+    B12X_WEIGHTS_COMPILE_WORKERS: "1"
+    B12X_STATE_COMPILE_WORKERS: "1"
+    B12X_BIND_COMPILE_WORKERS: "1"
+    B12X_MHC_PDL: "1"
+    VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS: "0"
+    VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN: "1"
+    VLLM_SHM_BROADCAST_ADAPTIVE_MAX_GRACE_MS: "50"
+    VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS: "1800"
+    CUDA_ENABLE_COREDUMP_ON_EXCEPTION: "1"
+    CUDA_COREDUMP_FILE: /cache/ima-debug/core.%h.%p.%t.nvcudmp
+    CUDA_COREDUMP_GENERATION_FLAGS: faulted_contexts_only,gzip_compress
+    VLLM_CACHE_ROOT: /cache/vllm
+    XDG_CACHE_HOME: /cache
+    TRITON_CACHE_DIR: /cache/triton
+    TORCHINDUCTOR_CACHE_DIR: /cache/torchinductor
+    FLASHINFER_WORKSPACE_BASE: /cache/flashinfer
+  topology:
+    kind: lws
+    nodes: 4
+    # The rank-zero rendezvous socket the followers poll before exec'ing. Also
+    # the --master-port the engine is given.
+    rendezvous_port: 25000
+    # The live deployment publishes no KV events.
+    kv_events: null
+    replica_port_base: null
+  probe_port: 8890
+
+# Unmanaged native arguments this deployment passes after `--`. They are not in
+# runtime/options.yaml, so the resolver forwards them to vLLM without
+# validating them; a recipe cannot carry them as options.
+#   --distributed-executor-backend mp
+#   --disable-access-log-for-endpoints /metrics,/v1/models
+#
+# Where the resolved command adds flags the live command does not pass, they
+# are the ds41-flash profile's own defaults and are kept: an fp8 KV cache (the
+# only precision the policy qualifies; the live engine runs auto), the B12X
+# attention backend, round-robin prefill scheduling with a 0.4 compute share,
+# request-id headers and a warn-level JIT monitor. The live engine runs without
+# them, so they are part of what is unverified here.
+
+# Per-value explanation for the site's step 3, read alongside upstream's
+# runtime/parameter-docs.yaml. Only the names upstream does not document appear
+# here, and each documents a value this file itself sets.
+docs:
+  PYTHONPATH:
+    group: runtime
+    summary: sys.path entries the engine's children inherit, the venv plus the CuTe DSL packages.
+    why: >-
+      nvidia-cutlass-dsl ships a .pth to put its dsl_packages directory, which
+      holds the cutlass package, on sys.path, and that .pth does not take effect
+      in this image's venv. The b12x RoCE all-reduce probe needs cutlass, so
+      without this variable VLLM_ENABLE_ROCE_ALLREDUCE=1 raises during
+      distributed init instead of voting RoCEnante off.
+  HF_HUB_OFFLINE:
+    group: model
+    summary: Refuse any hub request; the checkpoint is already on the node.
+    why: >-
+      The launcher fetches, verifies and stages the CSF container before the
+      engine starts, so a request out to huggingface.co at load time would mean
+      the staged directory was not used. The same reason gives
+      TRANSFORMERS_OFFLINE its value.
+  TRANSFORMERS_OFFLINE:
+    group: model
+    summary: Refuse any hub request from the tokenizer and processor loaders.
+    why: >-
+      transformers resolves tokenizer assets independently of vLLM's model
+      fetch, so offline must be asserted on both paths.
+  VLLM_DCP_ROCENANTE:
+    group: kernels
+    summary: Route eligible decode-context-parallel collectives through RoCEnante.
+    why: >-
+      DCP gathers and reduce-scatters the compressed KV across the four ranks on
+      every decode step; RoCEnante's prepared RoCE collectives carry the eligible
+      ones, and unsupported tensors keep NCCL dispatch.
+  VLLM_DS41_DCP_SHARD_INDEX:
+    group: kernels
+    summary: Shard the FP8 indexer cache across the DCP ranks.
+    why: >-
+      With DCP the compressed KV is already sharded; sharding the indexer's FP8
+      cache too keeps each rank's share of the 1M-token window within its memory.
+  B12X_ROW_CACHE_BYTES:
+    group: memory
+    summary: The host row pool the Engram disk tables read through.
+    why: >-
+      With engram-config disk_offload the Engram rows stay in the checkpoint
+      files; this is the host-side byte budget that caches them.
+  B12X_ROW_CACHE_TIER:
+    group: memory
+    summary: Keep the Engram row pool in host RAM.
+    why: >-
+      Paired with B12X_ROW_CACHE_BYTES; the live deployment keeps the pool on the
+      host tier.
+  B12X_WEIGHTS_COMPILE_WORKERS:
+    group: runtime
+    summary: One B12X compiler worker for the weights stage.
+    why: >-
+      GPU memory is the nodes' RAM, so host-side compiler processes count against
+      the same budget; one worker per stage keeps the compile peak bounded.
+  B12X_STATE_COMPILE_WORKERS:
+    group: runtime
+    summary: One B12X compiler worker for the state stage.
+    why: >-
+      As for the weights stage: host compilers share the unified memory budget.
+  B12X_BIND_COMPILE_WORKERS:
+    group: runtime
+    summary: One B12X compiler worker for the bind stage.
+    why: >-
+      As for the weights stage: host compilers share the unified memory budget.
+  VLLM_EXPERIMENTAL_SHM_BROADCAST_ADAPTIVE_SPIN:
+    group: kernels
+    summary: Opt in to adaptive waits in vLLM's shared-memory broadcast.
+    why: >-
+      Readers otherwise spin on sched_yield(), which keeps every TP rank's
+      threads runnable on GB10 and starves anything else in the container's CPU
+      group.
+  VLLM_SHM_BROADCAST_ADAPTIVE_MAX_GRACE_MS:
+    group: kernels
+    summary: Ceiling on one adaptive shared-memory broadcast wait, in milliseconds.
+    why: >-
+      50 ms is the maximum grace the GB10 deployments boot with; a 900 ms ceiling
+      deadlocked a group in B12X preparation.
+  VLLM_EXECUTE_MODEL_TIMEOUT_SECONDS:
+    group: runtime
+    summary: Watchdog budget for one execute_model step, in seconds.
+    why: >-
+      A near-1M-token prefill across four GB10 ranks exceeds the engine's own
+      window, and the timeout kills an engine that is still making progress.
+  CUDA_ENABLE_COREDUMP_ON_EXCEPTION:
+    group: kernels
+    summary: Ask the CUDA driver for a core dump when a kernel faults.
+    why: >-
+      Capture the faulting GPU context without attaching a debugger to a live
+      worker.
+  CUDA_COREDUMP_FILE:
+    group: kernels
+    summary: Path template for the faulting-context core dumps.
+    why: >-
+      Written to /cache, node-local persistent NVMe, so the dump survives the pod
+      that produced it.
+  CUDA_COREDUMP_GENERATION_FLAGS:
+    group: kernels
+    summary: Dump only the faulted contexts, compressed.
+    why: >-
+      faulted_contexts_only and gzip_compress keep a dump small enough to keep.
+deployment:
+  nodes: 4
+  tensor_parallel_size: 4
+  # One TP=4 group across four nodes, recreated as a unit on failure.
+  groups: 1
+  restartPolicy: RecreateGroupAfterStart
+  rollout:
+    type: RollingUpdate
+    maxUnavailable: 2
+    maxSurge: 0
+    partition: 0
+  nodeSelector:
+    kubernetes.io/arch: arm64
+    node-role.kubernetes.io/dgx: ""
+  tolerations:
+    - key: dgx
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+  gpu: 4
+  rdma: true
+  resources:
+    requests:
+      cpu: "8"
+      memory: 96Gi
+      ephemeral-storage: 128Gi
+    limits: {}
+  securityContext:
+    runAsUser: 0
+    capabilities:
+      add: [IPC_LOCK]
+  podSecurityContext:
+    fsGroup: 0
+  volumes:
+    hostPathType: DirectoryOrCreate
+  # The first boot stages the container and runs cold b12x preparation on four
+  # ranks; the startup window is the live two-hour budget.
+  probes:
+    startup:
+      periodSeconds: 30
+      timeoutSeconds: 5
+      failureThreshold: 240
+    readiness:
+      periodSeconds: 15
+      timeoutSeconds: 5
+      failureThreshold: 6
+  storage_root: /models
+  model_path: /models/deepseek-v41-flash
+  # The container's tensors/ shards hold 461.6 GiB (measured on the live
+  # deployment's container of the same release), and Engram disk tables read
+  # them for the process lifetime, so the snapshot must stay local and readable
+  # while serving. 560 GiB leaves 20% headroom for the download.
+  storage_min_free_gib: 560
+  download_workers: 8
+  ignore_patterns: []
+  required_files: []
+  # The launcher validates the CSF container against its manifest family before
+  # staging it.
+  csf: true
+  csf_family: deepseek_v41
+  parameters:
+    name:
+      default: deepseek-v41-flash
+    jit_storage_path:
+      default: /var/cache/vllm/deepseek-v41-flash
+benchmark:
+  context:
+    - Four GB10 nodes over RoCE, TP=4, DCP=4
+    - No run of this configuration on this image
+  tables:
+    - id: status
+      title: Measurement status
+      aria_label: DeepSeek V4.1 Flash four-node measurement status
+      columns:
+        - Item
+        - Status
+      rows:
+        - cells:
+            - text: Decode and prefill throughput
+            - text: Not measured
+              primary: true
+        - cells:
+            - text: Boot on this image
+            - text: Not run
+              primary: true
+  notes:
+    - title: Not measured
+      body: >-
+        No throughput, latency or capacity figure is claimed for this
+        configuration.
+validation:
+  # No `image` key: nothing here claims `verified`. The observations come from
+  # the vllm-b12x-multi pr-66 build (sha256 89e236d320f7...), not a published
+  # release image.
+  kubernetes: unverified
+  docker: unverified
+  evidence: >-
+    Not yet run on this image or with this checkpoint. The tuning is taken from
+    the source LeaderWorkerSet (GitOps revision 83b5ddef4), which serves four
+    GB10 nodes at TP=4 with DCP=4, disk Engram tables, DSpark-3 with adaptive
+    verification, 0.68 utilization and a 1,048,576-token window -- but loads an
+    abliterated derivative of the same release and runs an older image (sha256
+    35264261...). This recipe names local-inference-lab's lossless CSF container
+    of that release instead, which uses the same mxfp4_csf loader and the same
+    deepseek_v41 manifest family. The window is kept at 1,048,576 tokens because
+    DCP shards the KV across four ranks; whether it still fits after this image's
+    post-warmup KV sizing is unmeasured.
+    On 2026-12-01 this recipe's resolved command was parsed by the pr-66 vLLM's
+    own CLI parser and EngineArgs accepted it, so every flag and choice exists
+    on this engine; the configuration has still not booted.
+guide:
+  hardware: Four arm64 GB10 nodes, one physical integrated GPU per node, with a working RoCE secondary network and at least 560 GiB free model storage per node for the 461.6 GiB container.
+  fixed_tuning: TP=4 with decode context parallelism 4, DSpark speculative decoding with three draft tokens and adaptive verification, 0.68 GPU memory utilization, a 1,048,576-token maximum context, 16 sequences, a 32-token CUDA graph capture cap, disk Engram tables through a 1 GB host row pool, and RoCEnante DCP collectives.
+  networking: Primary control traffic uses the operator-selected socket interfaces; tensor-parallel and DCP collectives use the selected RDMA HCAs.
+  safety: Stop all four ranks gracefully with a 120-second timeout. A long kernel is not grounds for force-killing a GB10 process.

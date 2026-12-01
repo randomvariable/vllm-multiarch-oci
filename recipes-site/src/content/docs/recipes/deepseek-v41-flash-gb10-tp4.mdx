@@ -1,0 +1,55 @@
+---
+title: DeepSeek V4.1 Flash on four DGX Spark systems
+description: The four-node DeepSeek-V4.1-Flash MXFP4-CSF deployment recipe with decode context parallelism and disk Engram tables.
+sidebar:
+  label: DeepSeek V4.1 Flash
+---
+
+import BenchmarkPanel from "../../../components/BenchmarkPanel.astro";
+
+<p class="eyebrow">Runtime recipe · DeepSeek V4.1 Flash · TP=4 · DCP=4</p>
+
+This is the public, parameterized form of the four-node NVIDIA DGX Spark deployment I run for DeepSeek-V4.1-Flash. It serves local-inference-lab's lossless MXFP4-CSF container of DeepSeek's 2026-10-17 release, `local-inference-lab/DeepSeek-V4.1-Flash-1017-lossless-CSF`. You supply the details that belong to your cluster.
+
+:::caution[Not yet run on this image or with this checkpoint]
+The tuning comes from the four-node group I run. That group loads a different CSF derivative of the same release and runs an older image. This recipe names the public checkpoint and is ported to the image it is published against. It uses the same `mxfp4_csf` loader and `deepseek_v41` manifest family, but it has not booted, so its validation status is unverified.
+:::
+
+<dl class="fact-grid">
+  <div><dt>Model</dt><dd>local-inference-lab/DeepSeek-V4.1-Flash-1017-lossless-CSF</dd></div>
+  <div><dt>Model revision</dt><dd>90d665c19e1a9ff2097cc787515e370d86b616f0</dd></div>
+  <div><dt>Topology</dt><dd>4 nodes · TP=4 · DCP=4 · one DGX Spark per rank</dd></div>
+  <div><dt>Context</dt><dd>1,048,576 tokens</dd></div>
+</dl>
+
+## How the checkpoint reaches the engine
+
+The checkpoint is a CSF container: the routed-expert scales are compressed losslessly, B12X reads them compressed, and they stay compressed in GPU memory. `vllm-image launch --recipe deepseek-v41-flash-gb10-tp4 --model-sync` fetches the container and validates it against its `deepseek_v41` manifest family. It then stages a serving directory of symlinked shards plus a generated index and config, and points the engine at that directory with `--quantization mxfp4_csf --load-format mxfp4_csf`.
+
+## What is fixed
+
+**Decode context parallelism across all four ranks.** `decode-context-parallel-size 4` with a 64-token interleave shards the compressed KV across the ranks. That is what lets a 1,048,576-token window fit four unified-memory nodes. `VLLM_DS41_DCP_SHARD_INDEX=1` shards the FP8 indexer cache the same way. `VLLM_DCP_ROCENANTE=1` carries the eligible DCP gathers and reduce-scatters over prepared RoCE collectives, and unsupported tensors keep NCCL dispatch.
+
+**Engram tables stay on disk.** `engram-config` sets `disk_offload` with disk-resident scales and `cpu_offload` false. The Engram rows are read from the container's shards through a 1 GB host row pool, not allocated on the GPU or page-locked in host RAM. The snapshot must therefore stay local and readable for the process lifetime.
+
+**DSpark speculation, three tokens, with adaptive verification.** The draft runs on all four ranks (`draft_tensor_parallel_size` 4), with probabilistic draft sampling and standard rejection. The profile's default is seven draft tokens; the live group runs three.
+
+**GB10 memory settings.** Utilization is `0.68`, not the profile's `0.95`, because GB10 memory is shared with the host that holds the Engram row pool. The block size is 64, the sequence cap 16, and the CUDA graph capture cap 32. One B12X compiler worker runs per stage, because host compilers draw on the same unified memory.
+
+Where the resolved command adds settings the live group does not pass, they are the `ds41-flash` profile's own defaults and are kept, because the runtime policy qualifies them: an FP8 KV cache (the live group runs `auto`, which the policy does not qualify for this model), the B12X attention backend, round-robin prefill scheduling with a 0.4 compute share, and request-id headers.
+
+## Measured performance
+
+<BenchmarkPanel slug="deepseek-v41-flash-gb10-tp4" />
+
+<p class="recipe-configure">
+  The <a href={`${import.meta.env.BASE_URL}?model=recipe:deepseek-v41-flash-gb10-tp4`}>deployment flow</a> renders the
+  manifest and the container command for this recipe, with every setting editable and its reason beside it.
+</p>
+
+## Before applying output
+
+- Each GPU node needs at least 560 GiB free on the model path. The container's tensor shards hold 461.6 GiB, and Engram disk tables read them for the process lifetime.
+- Complete the <a href={`${import.meta.env.BASE_URL}guides/cluster-prerequisites/`}>cluster prerequisite checklist</a> and confirm the NVIDIA runtime, LWS controller, CNI, Multus, and RDMA allocator are ready on all four nodes.
+- Keep the two-hour startup budget. A first start fetches and stages the container and runs cold B12X preparation on four ranks.
+- Stop the group gracefully with a 120-second timeout. A long kernel is not grounds for force-killing a GB10 process.
