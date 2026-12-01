@@ -1,13 +1,56 @@
 {
   "releases": [
     {
+      "tag": "v20261015.2",
+      "published_at": "2026-10-15T18:10:25Z",
+      "digest": "sha256:ba5d1ff770928a8093d7f545bee3ce2cacc989cdf0f75620400579b5beeb9f38",
+      "publication_tag": "vllmb12x-cycle-karmic-kraken-c28e1b08e1b6-8289e29a5a99-20261015-n87",
+      "vllm_commit": "c28e1b08e1b651cf86ce09852f4fb5098266fa47",
+      "kernel_library": "FlashInfer",
+      "kernel_library_commit": "6d7f238d40da62075f355fa5b000b0b25bfeb700",
+      "lil_runtime_commit": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
+      "builder_commit": "8289e29a5a99e0e191399dd8093ec4bb3275a3de",
+      "highlights": [
+        "Mooncake Transfer Engine CUDA 13 0.3.13.post1 provides the mooncake Python package and its service and benchmark commands for deployments that select vLLM's MooncakeStoreConnector. It does not enable a connector or start Mooncake services.",
+        "See Mooncake Transfer Engine for the installed surface and deployment boundary."
+      ],
+      "included_changes": [
+        {
+          "component": "vLLM c28e1b08e1b6",
+          "change": "local-inference-lab/vllm#800 Bounded shared-memory broadcast waits",
+          "included_as": "Merged into the pinned revision (1 commits)",
+          "url": "https://github.com/local-inference-lab/vllm/pull/800"
+        },
+        {
+          "component": "vLLM c28e1b08e1b6",
+          "change": "Rewrite flash_attn.cute imports to vllm.vllm_flash_attn.cute (no upstream pull request)",
+          "included_as": "Applied at build time by third_party/vllm_flash_attn_cute_namespace.patch",
+          "url": null
+        },
+        {
+          "component": "vLLM c28e1b08e1b6",
+          "change": "Register existing NVFP4-CSF quantizer and loader (no upstream pull request)",
+          "included_as": "Applied at build time by third_party/vllm_nvfp4_csf_registration.patch",
+          "url": null
+        },
+        {
+          "component": "vLLM c28e1b08e1b6",
+          "change": "Retain working Qwen NVFP4-CSF loader (no upstream pull request)",
+          "included_as": "Applied at build time by third_party/vllm_nvfp4_csf_loader.patch",
+          "url": null
+        }
+      ],
+      "url": "https://github.com/randomvariable/vllm-multiarch-oci/releases/tag/v20261015.2"
+    },
+    {
       "tag": "v20261003.1",
       "published_at": "2026-10-03T10:40:37Z",
       "digest": "sha256:17ef10a5323b6fa58aad4a96bf7237e1c1430b70dedce64f0a62f26bcc56570a",
       "publication_tag": "vllmb12x-cycle-karmic-kraken-28d82aa6479a-db2e3bec08e3-20261003-n74",
       "vllm_commit": "28d82aa6479a32171788048b0d31ed008dd099cd",
-      "b12x_commit": "a77b3f85e5e2a81315ff4a90088912f187708005",
-      "lil_runtime_commit": "353efc679f631206e0b001e67047dea80ee6d76e",
+      "kernel_library": "B12X",
+      "kernel_library_commit": "a77b3f85e5e2a81315ff4a90088912f187708005",
+      "lil_runtime_commit": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
       "builder_commit": "db2e3bec08e3fe265acaf64257c9f6d680cdb05a",
       "highlights": [
         "Mooncake Transfer Engine CUDA 13 0.3.13.post1 provides the mooncake Python package and its service and benchmark commands for deployments that select vLLM's MooncakeStoreConnector. It does not enable a connector or start Mooncake services.",
@@ -35,8 +78,9 @@
       "digest": "sha256:43aaf6d1b5e0b96bff630f5b5211afccd1b4838c40a29864aaee3eb7dae6cbde",
       "publication_tag": "vllmb12x-dev-rv-mxfp8-mtp-0a6739845a32-607a9619a9c3-20261001-n70",
       "vllm_commit": "0a6739845a3249b07a30ad9b1e720e5e3fb6236f",
-      "b12x_commit": "965e748f74fe9dac0a35c497a0947c5b108617c5",
-      "lil_runtime_commit": "353efc679f631206e0b001e67047dea80ee6d76e",
+      "kernel_library": "B12X",
+      "kernel_library_commit": "965e748f74fe9dac0a35c497a0947c5b108617c5",
+      "lil_runtime_commit": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
       "builder_commit": "607a9619a9c31e7b75d776e0ee5d398b8067fe2e",
       "highlights": [
         "Mooncake Transfer Engine CUDA 13 0.3.13.post1 provides the mooncake Python package and its service and benchmark commands for deployments that select vLLM's MooncakeStoreConnector. It does not enable a connector or start Mooncake services.",
@@ -88,8 +132,9 @@
       "digest": "sha256:cdf2602bb2e42da5b8f8cae8ae4bbe0842388cd6d8bf6ca2e6e3c27d7e27ad1e",
       "publication_tag": "vllmb12x-dev-rv-jovian-judgement-profile-base-bd22e0f25043-13527e984717-20260917-n59",
       "vllm_commit": "bd22e0f250439659d9fe30903b7aa124c321a932",
-      "b12x_commit": "4401ce4fb98265c3b1e1579ae03960ff41d84d50",
-      "lil_runtime_commit": "353efc679f631206e0b001e67047dea80ee6d76e",
+      "kernel_library": "B12X",
+      "kernel_library_commit": "4401ce4fb98265c3b1e1579ae03960ff41d84d50",
+      "lil_runtime_commit": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
       "builder_commit": "13527e9847178f123098b7967c27333f4c82773b",
       "highlights": [],
       "included_changes": [

@@ -30,13 +30,18 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const ISO_8601 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const IMMUTABLE_TAG = /^vllmb12x-[a-z0-9][a-z0-9-]*-[0-9a-f]{12}-[0-9a-f]{12}-[0-9]{8}-n[1-9][0-9]*$/;
 const CHANGE_FIELDS = ["change", "component", "included_as", "url"];
+// The kernel library a build pins beside vLLM. Builds up to v20261003.1 pinned a
+// standalone B12X; later builds pin the FlashInfer fork that carries b12x, and
+// their release bodies name that row FlashInfer.
+const KERNEL_LIBRARIES = ["FlashInfer", "B12X"];
 const REQUIRED_FIELDS = [
   "tag",
   "published_at",
   "digest",
   "publication_tag",
   "vllm_commit",
-  "b12x_commit",
+  "kernel_library",
+  "kernel_library_commit",
   "lil_runtime_commit",
   "builder_commit",
   "highlights",
@@ -132,7 +137,8 @@ export function validateRecord(record, source) {
   publishedAt(record.published_at);
   assert(DIGEST.test(record.digest), `${source}: digest must be sha256-prefixed: ${record.digest}`);
   assert(IMMUTABLE_TAG.test(record.publication_tag), `${source}: publication tag ${record.publication_tag} does not follow the immutable publication contract`);
-  for (const field of ["vllm_commit", "b12x_commit", "lil_runtime_commit", "builder_commit"]) {
+  assert(KERNEL_LIBRARIES.includes(record.kernel_library), `${source}: kernel_library must be one of ${KERNEL_LIBRARIES.join(", ")}: ${record.kernel_library}`);
+  for (const field of ["vllm_commit", "kernel_library_commit", "lil_runtime_commit", "builder_commit"]) {
     assert(COMMIT.test(record[field]), `${source}: ${field} must be a full commit OID: ${record[field]}`);
   }
   assert(
@@ -200,6 +206,12 @@ export function pinnedSources(path = PROFILE) {
   };
 }
 
+function kernelLibrary(fields, source) {
+  const present = KERNEL_LIBRARIES.filter((label) => fields[label.toLowerCase()]?.trim());
+  assert(present.length === 1, `${source}: release body must carry exactly one of the ${KERNEL_LIBRARIES.join(" or ")} rows, found ${present.length}`);
+  return { kernel_library: present[0], kernel_library_commit: fields[present[0].toLowerCase()] };
+}
+
 function field(fields, label, source) {
   const value = fields[label.toLowerCase()];
   assert(typeof value === "string" && value.trim(), `${source}: release body has no ${label} row`);
@@ -220,7 +232,7 @@ export function toRecord(release, pinned) {
     digest: field(fields, "Digest", source),
     publication_tag: publication.slice(publication.lastIndexOf(":") + 1),
     vllm_commit: field(fields, "vLLM", source),
-    b12x_commit: field(fields, "B12X", source),
+    ...kernelLibrary(fields, source),
     // The body records the build's lineage commits; the policy pin is this
     // repository's own state, so a release whose body predates the row reports
     // the pin the current build resolves against.

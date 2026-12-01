@@ -505,7 +505,7 @@ function buildPage(release, repository) {
     ["Digest", code(release.digest)],
     ["Publication tag", code(release.publication_tag)],
     ["vLLM", short(release.vllm_commit)],
-    ["B12X", short(release.b12x_commit)],
+    [release.kernel_library, short(release.kernel_library_commit)],
     ["Runtime data", short(release.lil_runtime_commit)],
     ["Builder", short(release.builder_commit)],
   ];
