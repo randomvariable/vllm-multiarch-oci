@@ -6,7 +6,7 @@
     "serve",
     "/models/qwen38-flash-next-rtx6000",
     "--additional-config",
-    "{\"ple_table_memory\":\"disk\"}",
+    "{\"ple_table_memory\":\"disk\",\"gdn_decode_kernel\":\"b12x\"}",
     "--async-scheduling",
     "--block-size",
     "64",
@@ -18,7 +18,7 @@
     "bfloat16",
     "--enable-auto-tool-choice",
     "--enable-chunked-prefill",
-    "--no-enable-flashinfer-autotune",
+    "--enable-flashinfer-autotune",
     "--enable-prefix-caching",
     "--enable-prompt-tokens-details",
     "--gdn-decode-kernel",
@@ -26,7 +26,7 @@
     "--gpu-memory-utilization",
     "0.985",
     "--hf-overrides",
-    "{\"text_config\":{\"max_position_embeddings\":1048576,\"rope_parameters\":{\"mrope_interleaved\":true,\"mrope_section\":[11,11,10],\"partial_rotary_factor\":0.25,\"rope_theta\":10000000,\"rope_type\":\"yarn\",\"factor\":4,\"original_max_position_embeddings\":262144}}}",
+    "{\"text_config\":{\"max_position_embeddings\":983040,\"rope_parameters\":{\"mrope_interleaved\":true,\"mrope_section\":[11,11,10],\"partial_rotary_factor\":0.25,\"rope_theta\":10000000,\"rope_type\":\"yarn\",\"factor\":4,\"original_max_position_embeddings\":262144}}}",
     "--host",
     "0.0.0.0",
     "--kv-cache-dtype",
@@ -37,7 +37,7 @@
     "--linear-backend",
     "b12x",
     "--load-format",
-    "nvfp4_csf",
+    "b12x",
     "--mamba-cache-mode",
     "align",
     "--mamba-ssm-cache-dtype",
@@ -45,7 +45,7 @@
     "--max-cudagraph-capture-size",
     "64",
     "--max-model-len",
-    "1048576",
+    "983040",
     "--max-num-batched-tokens",
     "6019",
     "--max-num-seqs",
@@ -63,21 +63,25 @@
     "--prefix-cache-retention-interval",
     "0",
     "--quantization",
-    "nvfp4_csf",
+    "modelopt_mixed",
     "--reasoning-parser",
     "qwen3",
     "--recurrent-checkpoint-policy",
     "request_boundaries",
     "--revision",
-    "285dfa06cc7c215eeb4892b7d9ba6a80351d0c72",
+    "b9ce18a6887e18c089fdea8509a33e63429a3300",
     "--served-model-name",
     "qwen38-flash-next-rtx6000",
     "--speculative-config",
-    "{\"method\":\"mtp\",\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"standard\",\"moe_backend\":\"b12x\",\"num_speculative_tokens\":3,\"revision\":\"285dfa06cc7c215eeb4892b7d9ba6a80351d0c72\"}",
+    "{\"method\":\"mtp\",\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"standard\",\"moe_backend\":\"b12x\",\"num_speculative_tokens\":3,\"revision\":\"b9ce18a6887e18c089fdea8509a33e63429a3300\"}",
     "--tensor-parallel-size",
     "1",
     "--tool-call-parser",
-    "qwen3_xml"
+    "qwen3_xml",
+    "--model-loader-extra-config",
+    "{\"read_mode\":\"bounce\"}",
+    "--disable-access-log-for-endpoints",
+    "/metrics"
   ],
   "environment": {
     "B12X_COMPILE_CACHE_DIR": {
@@ -142,7 +146,7 @@
     },
     "B12X_ROW_CACHE_BYTES": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
-      "value": "1GB"
+      "value": "4GB"
     },
     "B12X_ROW_CACHE_TIER": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
@@ -344,6 +348,10 @@
       "source": "model:qwen38-flash-next",
       "value": "1"
     },
+    "VLLM_PLE_PREFETCH": {
+      "source": "recipe:qwen38-flash-next-rtx6000-tp1",
+      "value": "1"
+    },
     "VLLM_PLUGINS": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
       "value": ""
@@ -389,6 +397,7 @@
     "additional-config": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
       "value": {
+        "gdn_decode_kernel": "b12x",
         "ple_table_memory": "disk"
       }
     },
@@ -534,8 +543,8 @@
       "value": true
     },
     "enable-flashinfer-autotune": {
-      "source": "model:qwen38-flash-next",
-      "value": false
+      "source": "recipe:qwen38-flash-next-rtx6000-tp1",
+      "value": true
     },
     "enable-prefix-caching": {
       "source": "common:single-node-vllm",
@@ -554,10 +563,10 @@
       "value": 0.985
     },
     "hf-overrides": {
-      "source": "derived:Qwen3.8 YaRN for 1048576 tokens",
+      "source": "derived:Qwen3.8 YaRN for 983040 tokens",
       "value": {
         "text_config": {
-          "max_position_embeddings": 1048576,
+          "max_position_embeddings": 983040,
           "rope_parameters": {
             "factor": 4,
             "mrope_interleaved": true,
@@ -608,7 +617,7 @@
     },
     "load-format": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
-      "value": "nvfp4_csf"
+      "value": "b12x"
     },
     "mamba-cache-mode": {
       "source": "model:qwen38-flash-next",
@@ -624,7 +633,7 @@
     },
     "max-model-len": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
-      "value": 1048576
+      "value": 983040
     },
     "max-num-batched-tokens": {
       "source": "model:qwen38-flash-next",
@@ -668,7 +677,7 @@
     },
     "quantization": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
-      "value": "nvfp4_csf"
+      "value": "modelopt_mixed"
     },
     "reasoning-parser": {
       "source": "model:qwen38-flash-next",
@@ -684,7 +693,7 @@
     },
     "revision": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
-      "value": "285dfa06cc7c215eeb4892b7d9ba6a80351d0c72"
+      "value": "b9ce18a6887e18c089fdea8509a33e63429a3300"
     },
     "served-model-name": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
@@ -698,7 +707,7 @@
         "moe_backend": "b12x",
         "num_speculative_tokens": 3,
         "rejection_sample_method": "standard",
-        "revision": "285dfa06cc7c215eeb4892b7d9ba6a80351d0c72"
+        "revision": "b9ce18a6887e18c089fdea8509a33e63429a3300"
       }
     },
     "tensor-parallel-size": {

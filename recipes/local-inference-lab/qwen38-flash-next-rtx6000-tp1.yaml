@@ -1,32 +1,32 @@
-# Qwen3.8 Flash Next NVFP4-CSF on one discrete RTX PRO 6000 (sm_120), TP=1.
+# Qwen3.8 Flash Next FP4 (NVIDIA standard-layout CSF) on one discrete RTX PRO
+# 6000 (sm_120), TP=1.
 #
 # One file per deployment: `launch`/`docs` are what `vllm-image launch --recipe
 # qwen38-flash-next-rtx6000-tp1` reads; `meta`/`model`/`deployment`/`validation`/
 # `guide` are what the recipe page renders. The stem is `meta.slug` and the
 # selection string.
 #
-# Selection: qwen38-flash-next plus rtx-pro-6000-pcie. Model-sync publishes
-# a pinned local CSF serving directory, so quantization and load-format are
-# explicit. Other values inherit from the profile, hardware and common layer.
+# Selection: qwen38-flash-next plus rtx-pro-6000-pcie. The checkpoint is
+# NVIDIA's public FP4 release in the standard Hugging Face layout: ModelOpt mixed
+# precision with its routed-expert scales already CSF-compressed in the shards,
+# so there is no CSF container to stage and vLLM reads it with the b12x loader.
+# Other values inherit from the profile, hardware and common layer.
 #
 # Source of truth: the GitOps repository, src/rv/k8s/clusters/home/llm-d/
-# rtx6000-qwen38-flash-next.yaml (revision 3209f0cf8). The launcher retires that
-# definition's `bash -lc` + inline CSF-staging shell: the hand-published serving
-# directory is a model-sync fact (`deployment.csf`/`csf_family`, staged by
-# image_tools/vllm_image._stage_csf_serving), and the LMCache tier is the
-# resolver's own qwen engine-driven contract, not a hand-written flag set. The
-# three deliberate deviations from the bench run it replicates -- disk PLE with a
-# factor-4 YaRN 1M context, the LMCache host-RAM spill, and a 0.985 utilization
-# (0.975 rejected the window on the measured boot) -- are argued below.
+# rtx6000-qwen38-flash-next.yaml (revision 83b5ddef4), which serves this
+# checkpoint revision on the vllmb12x pr-66 image. The deliberate deviations
+# from the profile -- disk PLE with a factor-4 YaRN context, the b12x bounce
+# loader, b12x autotuning on, the LMCache host-RAM spill and a 983,040-token
+# window -- are argued below.
 meta:
-  title: Qwen3.8 Flash Next NVFP4-CSF, single-node TP=1
+  title: Qwen3.8 Flash Next FP4, single-node TP=1
   slug: qwen38-flash-next-rtx6000-tp1
-  description: A fixed single-node Qwen3.8-Flash-Next NVFP4-CSF deployment on one RTX PRO 6000 GPU, with disk PLE tables, a 1,048,576-token context and an LMCache host-RAM KV tier.
+  description: A fixed single-node Qwen3.8-Flash-Next FP4 deployment on one RTX PRO 6000 GPU, with disk PLE tables, a 983,040-token context and an LMCache host-RAM KV tier.
 model:
-  model_id: local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
-  # Pinned independently of the image: the serving directory embeds this snapshot
-  # as checkpoint_root and the disk PLE reads its rows on every forward.
-  revision: 285dfa06cc7c215eeb4892b7d9ba6a80351d0c72
+  model_id: nvidia/Qwen3.8-Flash-Next-FP4-Local
+  # Pinned independently of the image: disk PLE reads this snapshot's rows on
+  # every forward, and the LMCache checkpoint identity names it.
+  revision: b9ce18a6887e18c089fdea8509a33e63429a3300
   # Must equal the LiteLLM modelRef and the anthropic twin backend; distinct from
   # the DGX LWS name so the gateway cannot cross-route.
   served_name: qwen38-flash-next-rtx6000
@@ -36,43 +36,48 @@ launch:
   hardware: rtx-pro-6000-pcie
   preset: null
   options:
-    # Model-sync publishes a local serving directory, not a profile checkpoint id.
-    quantization: nvfp4_csf
-    load-format: nvfp4_csf
-    # The CSF serving directory model-sync publishes: the snapshot's metadata/
-    # lifted to a root with config.json's quantization_config rewritten to
-    # nvfp4_csf pointing at checkpoint_root. The snapshot itself has no root
-    # config.json, so the engine loads this, not the repository id.
+    # The published snapshot: model-sync fetches the revision below under
+    # storage_root/hub and publishes it here. It is the standard layout, so the
+    # engine loads the directory as-is.
     model: /models/qwen38-flash-next-rtx6000
-    # Overrides the profile's csf default revision so the engine's checkpoint
+    # Overrides the profile's csf variant revision so the engine's checkpoint
     # identity names the exact snapshot that was synced and is read from disk.
-    revision: 285dfa06cc7c215eeb4892b7d9ba6a80351d0c72
+    revision: b9ce18a6887e18c089fdea8509a33e63429a3300
+    # The profile's csf variant names local-inference-lab's NVFP4-CSF container,
+    # which needs an nvfp4_csf loader this image's vLLM does not ship. This
+    # checkpoint is ModelOpt mixed precision; the b12x loader reads its shards
+    # file-backed, which disk PLE requires (item a below).
+    quantization: modelopt_mixed
+    load-format: b12x
     served-model-name: qwen38-flash-next-rtx6000
     # Also the source for the derived LMCache ports (port+10000/10001/10002).
     port: 8888
-    # The checkpoint is native at 262,144 positions. Set only the context: the
-    # resolver derives the factor-4 YaRN --hf-overrides from it, mrope_section
-    # included (get_rope() drops M-RoPE and the vision position ids break if it
-    # is lost). VLLM_ALLOW_LONG_MAX_MODEL_LEN stays unset -- it would only
-    # downgrade the check the override satisfies.
-    max-model-len: 1048576
-    # disk maps to the b12x io_uring DiskTable, reading the ~26.8 GiB of n-gram
-    # rows from the snapshot by (path, offset) rather than page-locking them in
-    # host RAM. Requires a file-backed loader (nvfp4_csf is) and the V2 model
-    # runner (common sets it); the profile's VLLM_PLE_CPU_OFFLOAD is inert here
-    # because ple_table_memory takes precedence. Fallback is `ram`.
+    # The checkpoint is native at 262,144 positions; the resolver derives the
+    # factor-4 YaRN --hf-overrides from this number, mrope_section included
+    # (get_rope() drops M-RoPE and the vision position ids break if it is
+    # lost). 983,040 (1M - 64Ki), not 1,048,576: this image sizes the
+    # extensible KV cache after warmup, from device headroom, and keeps the
+    # activation peak and a margin free, so one 1M request no longer fits on
+    # this card at any utilization (see docs.max-model-len).
+    max-model-len: 983040
+    # disk maps to the b12x io_uring DiskTable, reading the n-gram rows from
+    # the snapshot by (path, offset) rather than page-locking them in host RAM.
+    # gdn_decode_kernel is the GDN decode selection: on this vLLM it is an
+    # additional-config key, not a CLI flag.
     additional-config:
       ple_table_memory: disk
-    # 0.985: the measured boot allocated 1,095,769 KV tokens; 0.975 rejected the
-    # 1M window. Not a quality evaluation of YaRN at that length.
+      gdn_decode_kernel: b12x
+    # The profile turns the FlashInfer/b12x autotuner off; this image's
+    # FlashInfer bounds an autotuning race by live device bytes, so the race
+    # fits beside the weights on this card and the measured configs are used.
+    enable-flashinfer-autotune: true
     gpu-memory-utilization: 0.985
     # The host-RAM KV tier is the qwen + engine-driven cache contract, which
     # forces request-boundary checkpoints, retention 0 and the
     # LMCacheRecurrentCheckpointConnector; do not set --kv-transfer-config,
     # --recurrent-checkpoint-policy or --prefix-cache-retention-interval. The
-    # checkpoint_identity is attached at load. Spill is restore-instead-of-
-    # recompute for evicted prefixes; it does not raise the single-sequence
-    # ceiling. MTP-3 comes from the profile's mtp mode, so no speculative-config.
+    # checkpoint_identity is attached at load. MTP-3 comes from the profile's
+    # mtp mode, so no speculative-config.
     cache-mode: lmcache
     cache-l1-gib: 32
     # The live instance id carries the rtx6000- prefix; naming it makes the
@@ -112,8 +117,11 @@ launch:
     # import). See docs.TRITON_PTXAS_BLACKWELL_PATH.
     TRITON_PTXAS_BLACKWELL_PATH: /usr/local/cuda/bin/ptxas
     # S3-FIFO host row pool the DiskTable reads through. See docs.B12X_ROW_CACHE_*.
-    B12X_ROW_CACHE_BYTES: "1GB"
+    B12X_ROW_CACHE_BYTES: "4GB"
     B12X_ROW_CACHE_TIER: host
+    # Opt in to prefetching the next step's rows into that pool. See
+    # docs.VLLM_PLE_PREFETCH.
+    VLLM_PLE_PREFETCH: "1"
     # The Spark runtime does not package vllm-rs. See docs.VLLM_USE_RUST_FRONTEND.
     VLLM_USE_RUST_FRONTEND: "0"
     # No plugin autoloading: llm-d sidecar plugins must not attach to a pool-excluded pod.
@@ -127,6 +135,23 @@ launch:
     kv_events: null
     replica_port_base: null
   probe_port: 8890
+
+# Unmanaged native arguments this deployment passes after `--`. They are not in
+# runtime/options.yaml, so the resolver forwards them to vLLM without
+# validating them; a recipe cannot carry them as options.
+#   --model-loader-extra-config '{"read_mode":"bounce"}'
+#     The b12x loader's read_mode=auto picks GPUDirect Storage when the GPU
+#     lacks host page tables, which this discrete card does; cuFile then cannot
+#     register the checkpoint (cuFile error 5027 on the first CSF scale read).
+#   --disable-access-log-for-endpoints /metrics
+#
+# Where the resolved command differs from the hand-written live one, it is the
+# resolver's derivation, not a different deployment: the YaRN override's
+# max_position_embeddings follows max-model-len (983,040; the live manifest
+# leaves it at 1,048,576, which the same factor-4 rope covers either way); the
+# engine-driven cache contract attaches the LMCache checkpoint_identity at load
+# rather than writing it into --kv-transfer-config; and --revision is passed to
+# the engine and the draft so their checkpoint identity names this snapshot.
 
 # Per-value explanation for the site, read alongside runtime/parameter-docs.yaml.
 # Only the names upstream does not document appear here.
@@ -178,7 +203,15 @@ docs:
     summary: Keep the disk-PLE row pool in host RAM.
     why: >-
       Paired with B12X_ROW_CACHE_BYTES; the host tier keeps the GPU budget free for
-      the 1,048,576-token KV cache.
+      the 983,040-token KV cache.
+  VLLM_PLE_PREFETCH:
+    group: memory
+    summary: Prefetch the next step's PLE rows into the host row pool.
+    why: >-
+      The prefetcher is caller-gated and this variable is its only switch. The
+      row cache serves the synchronous disk-PLE lookups whether or not it is set,
+      and its counters are published either way; prefetch moves the n-gram row
+      reads ahead of the step that needs them.
   VLLM_USE_RUST_FRONTEND:
     group: runtime
     summary: Keep the Python API frontend rather than the Rust one.
@@ -232,18 +265,20 @@ deployment:
       timeoutSeconds: 1
       failureThreshold: 6
   # model-sync: fetch the snapshot under storage_root/hub (disk PLE reads it for
-  # the process lifetime), verify the CSF container, publish the serving dir at
-  # model_path. required_files/ignore stay empty: the CSF validator enforces the
-  # container set (manifest, build/verification, metadata/*, every tensors shard)
-  # internally; the 130 GiB gate bounds the 95.86 GiB payload.
+  # the process lifetime), verify every index-referenced shard, publish it at
+  # model_path. It is the standard Hugging Face layout -- no manifest.json, no
+  # CSF container -- so it is not a `csf` sync; the 130 GiB gate bounds the
+  # 95.17 GiB of tensors the index references.
   storage_root: /models
   model_path: /models/qwen38-flash-next-rtx6000
   storage_min_free_gib: 130
   download_workers: 8
   ignore_patterns: []
-  required_files: []
-  csf: true
-  csf_family: qwen38_flash_next_nvfp4
+  # Loaded after the weights; naming them fails a truncated snapshot in the
+  # launcher instead of at model load.
+  required_files:
+    - tokenizer_config.json
+    - chat_template.jinja
   # A single-node shape asks the operator for eight fields, all declared in
   # recipes-site/src/data/site-parameters.js; only these four are the workload's
   # own (namespace, name, and the two node-local hostPath roots).
@@ -264,7 +299,7 @@ benchmark:
   tables:
     - id: availability
       title: Accepted boot and serving
-      aria_label: Qwen3.8 Flash Next NVFP4-CSF single-node accepted boot
+      aria_label: Qwen3.8 Flash Next FP4 single-node accepted boot
       columns:
         - Observation
         - Result
@@ -278,52 +313,72 @@ benchmark:
             - text: "0"
               primary: true
         - cells:
+            - text: KV cache
+            - text: 1,015,731 tokens
+              primary: true
+        - cells:
+            - text: Engine init (profile, KV cache, warmup)
+            - text: "846.20"
+              unit: s
+              primary: true
+        - cells:
             - text: One chat completion
-            - text: 42 tokens
+            - text: 4 tokens
               primary: true
   notes:
     - title: Not measured
       body: >-
         No throughput, time-to-first-token or accept-rate figure was collected.
         These are availability observations from the accepted live boot (GitOps
-        revision 3209f0cf8, internal build digest sha256 fb228e6e...), not a
-        benchmark run. The single chat completion is the one request made to
-        confirm the engine serves; nothing here is a performance claim.
+        revision 83b5ddef4, image sha256 89e236d3...), not a benchmark run. Engine
+        init includes the cold b12x autotuning races; a restart that reuses the
+        tuning cache is expected to be shorter but was not timed. The single chat
+        completion is the one request made to confirm the engine serves; nothing
+        here is a performance claim.
 validation:
-  # The source configuration ran on an internal image. The generated recipe
-  # itself has not yet run on a published release image.
+  # No `image` key: nothing here claims `verified`. The observations come from
+  # the vllm-b12x-multi pr-66 build (sha256 89e236d320f7...), not a published
+  # release image.
   kubernetes: unverified
   docker: unverified
   evidence: >-
-    Accepted live on the RTX PRO 6000 host at GitOps revision 3209f0cf8, running
-    the digest-pinned internal build (image sha256 fb228e6e001e649cc217c2acd4e120bedd6e4a28816231cac66596eb43758078): the pod reached 2/2 ready (modelserver and
-    the LMCache cache sidecar) with zero container restarts, and a single chat
-    completion returned 42 tokens. That one request is the only generation
-    recorded here -- no throughput was measured and none is claimed. Docker is
-    unverified: the definition is Kubernetes-only and has not been run under
-    docker run.
+    Accepted live on 2026-12-01 on the RTX PRO 6000 host at GitOps revision
+    83b5ddef4, running the digest-pinned pr-66 build (vLLM 0.34.1+monstrous.moonshine.aeba3908c660.acee7f5af539.319c54a5a0bd):
+    the pod reached 2/2 ready (modelserver and the LMCache cache sidecar) with
+    zero container restarts. b12x preparation finished all three stages with
+    autotuning on (moe.decode 149/149 candidates, 0 rejected), CUDA graphs
+    captured in 31 s using 0.45 GiB, and the KV cache held 1,015,731 tokens
+    (1.03x concurrency at 983,040 tokens per request). One chat completion
+    (17 x 23) returned "391" directly from the engine and again through LiteLLM
+    and the Envoy gateway, with an MTP mean acceptance length of 3.00. That
+    request is the only generation recorded here -- no throughput was measured
+    and none is claimed. Docker is unverified: the definition is
+    Kubernetes-only and has not been run under docker run.
 guide:
   hardware: >-
     One host with a single RTX PRO 6000 Blackwell Max-Q (sm_120). The device
     plugin reports four nvidia.com/gpu only via timeSlicing.replicas: 4, so
     request exactly one. The container asks for 8 CPUs / 32Gi (64Gi limit) plus
     IPC_LOCK for the io_uring disk-PLE buffers. The model hostPath needs the
-    130 GiB gate for the 95.86 GiB CSF payload and must stay readable for the
+    130 GiB gate for the 95.17 GiB of tensors and must stay readable for the
     process lifetime; /dev/shm is a 40Gi tmpfs that must exceed the 32 GiB
     engine-driven LMCache arena.
   fixed_tuning: >-
-    TP=1, MTP depth 3 (probabilistic draft, standard rejection, B12X experts),
-    0.985 utilization, 1,048,576-token context from the profile's factor-4 YaRN
-    derivation, disk PLE on a file-backed nvfp4_csf loader with the V2 model
-    runner, 16 sequences, 6,019 batched tokens, a 64-token CUDA graph capture cap,
-    FP8 KV cache, mamba cache mode align, vision enabled, B12X gdn/linear/moe, and
-    a 32 GiB LMCache host-RAM tier in engine-driven request-boundary mode. Never
-    set CUDA_LAUNCH_BLOCKING: b12x does not function with synchronous launches.
+    TP=1, MTP depth 3 (probabilistic draft, standard rejection, B12X experts,
+    the drafter sharing the target's bf16 lm_head), 0.985 utilization, a
+    983,040-token context from the profile's factor-4 YaRN derivation, disk PLE
+    on the file-backed b12x loader in bounce read mode with the V2 model runner,
+    b12x autotuning on, 16 sequences, 6,019 batched tokens, a 64-token CUDA graph
+    capture cap, FP8 KV cache, mamba cache mode align, vision enabled, B12X
+    gdn/linear/moe, and a 32 GiB LMCache host-RAM tier in engine-driven
+    request-boundary mode. Never set CUDA_LAUNCH_BLOCKING: b12x does not function
+    with synchronous launches.
   networking: >-
     No secondary network. One node, one rank: no cross-host collective, no RDMA
     resource, no leader to rendezvous with; the single container is reached
     through its own Service, outside the LeaderWorkerSet pool.
   safety: >-
     Stop the pod with a 120-second grace. Keep the 90-minute startup budget --
-    a first start downloads the snapshot, loads weights and captures graphs -- and
-    never set CUDA_LAUNCH_BLOCKING.
+    a first start downloads the snapshot, loads weights, runs the cold b12x
+    autotuning races (846 s of engine init on the accepted boot) and captures
+    graphs -- and never set CUDA_LAUNCH_BLOCKING.

@@ -531,6 +531,22 @@ def installed_upstream_vllm() -> bool:
     return source is not None and "gdn_decode_kernel" not in source
 
 
+def installed_engine_fields() -> frozenset[str]:
+    """Option names the installed vLLM's EngineArgs declares, dashed.
+
+    An upstream-lineage build may carry some fork options natively (a port of
+    the fork's scheduler, say); those pass through rather than being mapped or
+    refused. Empty without vLLM.
+    """
+    source = installed_source("vllm", "engine/arg_utils.py")
+    if source is None:
+        return frozenset()
+    return frozenset(
+        name.replace("_", "-")
+        for name in re.findall(r"^    ([a-z][a-z0-9_]*):", source, re.MULTILINE)
+    )
+
+
 def installed_semantic_a4_prefill() -> bool:
     """Whether the installed vLLM turns hybrid A4 prefill on with
     B12X_W4A16_A4_PREFILL and picks the prefill rows itself. Images before it
@@ -1433,6 +1449,7 @@ def resolve(
     )
     specs = read_yaml(root / "options.yaml")
     upstream_vllm = installed_upstream_vllm()
+    native_options = installed_engine_fields() if upstream_vllm else frozenset()
     if upstream_vllm:
         specs.setdefault("kernel-config", {"type": "object", "env": []})
     common, model, hw = (
@@ -1618,9 +1635,9 @@ def resolve(
         unsupported = [
             f"{key} from {origins[key]}"
             for key in UPSTREAM_ENGINE_OPTIONS
-            if key in values and not origins[key].startswith(
-                ("common:", "model:", "hardware:")
-            )
+            if key in values
+            and key not in native_options
+            and not origins[key].startswith(("common:", "model:", "hardware:"))
         ]
         if unsupported:
             raise ConfigError(f"Unsupported by upstream vLLM: {', '.join(unsupported)}")
@@ -2294,7 +2311,7 @@ def resolve(
         )
     if upstream_vllm:
         for option, form in UPSTREAM_ENGINE_OPTIONS.items():
-            if option not in values:
+            if option not in values or option in native_options:
                 continue
             source = origins[option]
             if not source.startswith(("common:", "model:", "hardware:", "derived:")):
@@ -2898,10 +2915,13 @@ def validate(values: dict, environment: dict, identifier: str, *, upstream_vllm:
     if identifier == "ds41-flash":
         if "engram-config" in values and not upstream_vllm:
             engram = values["engram-config"]
-            if (
-                engram.get("table_memory") not in {"ram", "disk"}
-                or engram.get("cpu_offload") is not False
-            ):
+            # The fork spells disk placement table_memory: disk; upstream's
+            # EngramConfig spells it disk_offload, so a recipe written for the
+            # upstream engine names the same placement without table_memory.
+            placement = engram.get("table_memory") or (
+                "disk" if engram.get("disk_offload") is True else None
+            )
+            if placement not in {"ram", "disk"} or engram.get("cpu_offload") is not False:
                 raise ConfigError(
                     "The DS4.1 profile covers RAM/disk Engram with cpu_offload=false"
                 )

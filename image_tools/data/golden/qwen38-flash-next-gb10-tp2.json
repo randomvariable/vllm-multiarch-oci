@@ -6,7 +6,7 @@
     "serve",
     "/models/qwen38-flash-next",
     "--additional-config",
-    "{\"ple_table_memory\":\"ram\"}",
+    "{\"ple_table_memory\":\"disk\",\"gdn_decode_kernel\":\"b12x\"}",
     "--async-scheduling",
     "--block-size",
     "16",
@@ -18,26 +18,26 @@
     "bfloat16",
     "--enable-auto-tool-choice",
     "--enable-chunked-prefill",
-    "--no-enable-flashinfer-autotune",
+    "--enable-flashinfer-autotune",
     "--enable-prefix-caching",
     "--enable-prompt-tokens-details",
     "--gdn-decode-kernel",
     "b12x",
     "--gpu-memory-utilization",
-    "0.74",
+    "0.66",
     "--hf-overrides",
-    "{\"text_config\":{\"max_position_embeddings\":1048576,\"rope_parameters\":{\"mrope_interleaved\":true,\"mrope_section\":[11,11,10],\"partial_rotary_factor\":0.25,\"rope_theta\":10000000,\"rope_type\":\"yarn\",\"factor\":4,\"original_max_position_embeddings\":262144}}}",
+    "{\"text_config\":{\"max_position_embeddings\":983040,\"rope_parameters\":{\"mrope_interleaved\":true,\"mrope_section\":[11,11,10],\"partial_rotary_factor\":0.25,\"rope_theta\":10000000,\"rope_type\":\"yarn\",\"factor\":4,\"original_max_position_embeddings\":262144}}}",
     "--host",
     "0.0.0.0",
     "--kv-cache-dtype",
     "fp8",
     "--no-language-model-only",
     "--limit-mm-per-prompt",
-    "{\"image\":1,\"video\":1}",
+    "{\"image\":999,\"video\":1}",
     "--linear-backend",
     "b12x",
     "--load-format",
-    "instanttensor",
+    "b12x",
     "--mamba-cache-mode",
     "align",
     "--mamba-ssm-cache-dtype",
@@ -45,7 +45,7 @@
     "--max-cudagraph-capture-size",
     "32",
     "--max-model-len",
-    "1048576",
+    "983040",
     "--max-num-batched-tokens",
     "8192",
     "--max-num-seqs",
@@ -74,10 +74,12 @@
     "qwen3",
     "--recurrent-checkpoint-policy",
     "aligned",
+    "--revision",
+    "b9ce18a6887e18c089fdea8509a33e63429a3300",
     "--served-model-name",
     "qwen38-flash-next",
     "--speculative-config",
-    "{\"method\":\"mtp\",\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"standard\",\"moe_backend\":\"b12x\",\"num_speculative_tokens\":3}",
+    "{\"method\":\"mtp\",\"draft_sample_method\":\"probabilistic\",\"rejection_sample_method\":\"standard\",\"moe_backend\":\"b12x\",\"num_speculative_tokens\":3,\"revision\":\"b9ce18a6887e18c089fdea8509a33e63429a3300\"}",
     "--tensor-parallel-size",
     "2",
     "--tool-call-parser",
@@ -154,6 +156,14 @@
       "source": "hardware:gb10-roce",
       "value": "600000000"
     },
+    "B12X_ROW_CACHE_BYTES": {
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
+      "value": "4GB"
+    },
+    "B12X_ROW_CACHE_TIER": {
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
+      "value": "host"
+    },
     "CUDA_CACHE_PATH": {
       "source": "derived:runtime-lock and profile identity",
       "value": "/cache/cuda"
@@ -209,18 +219,6 @@
     "INSTANTTENSOR_BACKEND": {
       "source": "common:single-node-vllm",
       "value": "BUFFERED"
-    },
-    "INSTANTTENSOR_BUFFER_SIZE": {
-      "source": "recipe:qwen38-flash-next-gb10-tp2",
-      "value": "1342177280"
-    },
-    "INSTANTTENSOR_CONCURRENCY": {
-      "source": "recipe:qwen38-flash-next-gb10-tp2",
-      "value": "1"
-    },
-    "INSTANTTENSOR_IO_DEPTH": {
-      "source": "recipe:qwen38-flash-next-gb10-tp2",
-      "value": "3"
     },
     "NCCL_CROSS_NIC": {
       "source": "hardware:gb10-roce",
@@ -390,6 +388,10 @@
       "source": "model:qwen38-flash-next",
       "value": "1"
     },
+    "VLLM_PLE_PREFETCH": {
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
+      "value": "1"
+    },
     "VLLM_PLUGINS": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
       "value": ""
@@ -443,7 +445,8 @@
     "additional-config": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
       "value": {
-        "ple_table_memory": "ram"
+        "gdn_decode_kernel": "b12x",
+        "ple_table_memory": "disk"
       }
     },
     "async-scheduling": {
@@ -564,8 +567,8 @@
       "value": true
     },
     "enable-flashinfer-autotune": {
-      "source": "model:qwen38-flash-next",
-      "value": false
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
+      "value": true
     },
     "enable-prefix-caching": {
       "source": "common:single-node-vllm",
@@ -581,13 +584,13 @@
     },
     "gpu-memory-utilization": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
-      "value": 0.74
+      "value": 0.66
     },
     "hf-overrides": {
-      "source": "derived:Qwen3.8 YaRN for 1048576 tokens",
+      "source": "derived:Qwen3.8 YaRN for 983040 tokens",
       "value": {
         "text_config": {
-          "max_position_embeddings": 1048576,
+          "max_position_embeddings": 983040,
           "rope_parameters": {
             "factor": 4,
             "mrope_interleaved": true,
@@ -619,7 +622,7 @@
     "limit-mm-per-prompt": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
       "value": {
-        "image": 1,
+        "image": 999,
         "video": 1
       }
     },
@@ -628,8 +631,8 @@
       "value": "b12x"
     },
     "load-format": {
-      "source": "common:single-node-vllm",
-      "value": "instanttensor"
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
+      "value": "b12x"
     },
     "mamba-cache-mode": {
       "source": "model:qwen38-flash-next",
@@ -645,7 +648,7 @@
     },
     "max-model-len": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
-      "value": 1048576
+      "value": 983040
     },
     "max-num-batched-tokens": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
@@ -700,7 +703,7 @@
       "value": "decode-aware"
     },
     "quantization": {
-      "source": "model:qwen38-flash-next",
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
       "value": "modelopt_mixed"
     },
     "reasoning-parser": {
@@ -715,6 +718,10 @@
       "source": "common:single-node-vllm",
       "value": 1
     },
+    "revision": {
+      "source": "recipe:qwen38-flash-next-gb10-tp2",
+      "value": "b9ce18a6887e18c089fdea8509a33e63429a3300"
+    },
     "served-model-name": {
       "source": "recipe:qwen38-flash-next-gb10-tp2",
       "value": "qwen38-flash-next"
@@ -726,7 +733,8 @@
         "method": "mtp",
         "moe_backend": "b12x",
         "num_speculative_tokens": 3,
-        "rejection_sample_method": "standard"
+        "rejection_sample_method": "standard",
+        "revision": "b9ce18a6887e18c089fdea8509a33e63429a3300"
       }
     },
     "tensor-parallel-size": {
