@@ -49,6 +49,12 @@ launch:
     # file-backed, which disk PLE requires (item a below).
     quantization: modelopt_mixed
     load-format: b12x
+    # The b12x loader's read_mode=auto picks GPUDirect Storage when the GPU
+    # lacks host page tables, which this discrete card does; cuFile then cannot
+    # register the checkpoint (cuFile error 5027 on the first scale read).
+    # Bounce reads through a host staging buffer instead.
+    model-loader-extra-config:
+      read_mode: bounce
     served-model-name: qwen38-flash-next-rtx6000
     # Also the source for the derived LMCache ports (port+10000/10001/10002).
     port: 8888
@@ -136,13 +142,8 @@ launch:
     replica_port_base: null
   probe_port: 8890
 
-# Unmanaged native arguments this deployment passes after `--`. They are not in
-# runtime/options.yaml, so the resolver forwards them to vLLM without
-# validating them; a recipe cannot carry them as options.
-#   --model-loader-extra-config '{"read_mode":"bounce"}'
-#     The b12x loader's read_mode=auto picks GPUDirect Storage when the GPU
-#     lacks host page tables, which this discrete card does; cuFile then cannot
-#     register the checkpoint (cuFile error 5027 on the first CSF scale read).
+# The one unmanaged native argument the live deployment passes after `--`,
+# which the published command omits because it only quiets the access log:
 #   --disable-access-log-for-endpoints /metrics
 #
 # Where the resolved command differs from the hand-written live one, it is the
@@ -156,6 +157,15 @@ launch:
 # Per-value explanation for the site, read alongside runtime/parameter-docs.yaml.
 # Only the names upstream does not document appear here.
 docs:
+  model-loader-extra-config:
+    group: model
+    summary: Loader settings; here the b12x loader reads through a host bounce buffer.
+    why: >-
+      The b12x loader's read_mode=auto picks GPUDirect Storage when the GPU
+      lacks host page tables, which a discrete RTX PRO 6000 does, and cuFile
+      then cannot register the checkpoint (cuFile error 5027 on the first scale
+      read). read_mode bounce stages reads through page-locked host memory, so
+      the loader works without GPUDirect Storage.
   HOME:
     group: runtime
     summary: The home directory components derive cache paths from.

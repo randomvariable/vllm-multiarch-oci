@@ -665,7 +665,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "recipe:deepseek-v41-flash-gb10-tp4": {
@@ -1450,7 +1450,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "recipe:qwen38-27b": {
@@ -2202,7 +2202,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "recipe:qwen38-flash-next-gb10-tp2": {
@@ -3025,7 +3025,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "recipe:qwen38-flash-next-rtx6000-tp1": {
@@ -3084,6 +3084,8 @@
       "data",
       "--mm-processor-cache-gb",
       "0.0",
+      "--model-loader-extra-config",
+      "{\"read_mode\":\"bounce\"}",
       "--moe-backend",
       "b12x",
       "--pipeline-parallel-size",
@@ -3802,6 +3804,12 @@
         "source": "recipe:qwen38-flash-next-rtx6000-tp1",
         "value": "/models/qwen38-flash-next-rtx6000"
       },
+      "model-loader-extra-config": {
+        "source": "recipe:qwen38-flash-next-rtx6000-tp1",
+        "value": {
+          "read_mode": "bounce"
+        }
+      },
       "moe-backend": {
         "source": "model:qwen38-flash-next",
         "value": "b12x"
@@ -3877,7 +3885,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-flash#dgx-spark": {
@@ -4485,7 +4493,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-flash#gb10-roce": {
@@ -5105,7 +5113,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-flash#native": {
@@ -5665,7 +5673,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-flash#rtx-pro-6000-pcie": {
@@ -6265,7 +6273,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-vision#dgx-spark": {
@@ -6869,7 +6877,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-vision#gb10-roce": {
@@ -7485,7 +7493,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-vision#native": {
@@ -8041,7 +8049,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds4-vision#rtx-pro-6000-pcie": {
@@ -8637,7 +8645,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds41-flash#dgx-spark": {
@@ -9319,7 +9327,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds41-flash#gb10-roce": {
@@ -10013,7 +10021,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds41-flash#native": {
@@ -10647,7 +10655,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:ds41-flash#rtx-pro-6000-pcie": {
@@ -11333,7 +11341,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53#dgx-spark": {
@@ -11985,7 +11993,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53#gb10-roce": {
@@ -12649,7 +12657,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53#native": {
@@ -13253,7 +13261,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53#rtx-pro-6000-pcie": {
@@ -13913,7 +13921,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#dgx-spark": {
@@ -14700,7 +14708,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#gb10-roce": {
@@ -15499,7 +15507,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#native": {
@@ -16234,7 +16242,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#rtx-pro-6000-pcie": {
@@ -17013,7 +17021,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:mimo26-flash#dgx-spark": {
@@ -17636,7 +17644,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:mimo26-flash#gb10-roce": {
@@ -18271,7 +18279,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:mimo26-flash#native": {
@@ -18846,7 +18854,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:mimo26-flash#rtx-pro-6000-pcie": {
@@ -19469,7 +19477,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#dgx-spark": {
@@ -20133,7 +20141,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#gb10-roce": {
@@ -20809,7 +20817,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#native": {
@@ -21425,7 +21433,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#rtx-pro-6000-pcie": {
@@ -22085,7 +22093,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#rtx-pro-6000-pcie#glm53-tp2": {
@@ -22996,7 +23004,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53#rtx-pro-6000-pcie#glm53-csf-tp8": {
@@ -23676,7 +23684,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53#rtx-pro-6000-pcie#glm53-csf-tp6": {
@@ -24358,7 +24366,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#rtx-pro-6000-pcie#glm53-tp3": {
@@ -25133,7 +25141,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#rtx-pro-6000-pcie#qwen38-tp2": {
@@ -25793,7 +25801,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#rtx-pro-6000-pcie#qwen38-tp1x2": {
@@ -26461,7 +26469,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:mimo26-flash#rtx-pro-6000-pcie#mimo26-flash-tp2": {
@@ -27092,7 +27100,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:glm53-flash#dgx-spark#glm53-dgx-spark-x2": {
@@ -27880,7 +27888,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   },
   "profile:qwen38-flash-next#dgx-spark#qwen38-dgx-spark-x2": {
@@ -28555,7 +28563,7 @@
     ],
     "resolver_version": {
       "lil_runtime": "8bb0967ca1170f6e77c5bfdefcbeb85ec0c9a868",
-      "builder": "69cd67175e81a75d46ad3d590f2136e8158b539a"
+      "builder": "b607a548b8993b7b5881b005ca5c6cf2762d6b0a"
     }
   }
 }

@@ -484,6 +484,9 @@ validation:
     command's bare {"method":"mtp","num_speculative_tokens":3}. The same
     checkpoint, loader, PLE mode and autotuning booted and served on this image on
     one RTX PRO 6000 (qwen38-flash-next-rtx6000-tp1).
+    On 2026-12-01 this recipe's resolved command was parsed by the pr-66 vLLM's
+    own CLI parser and EngineArgs accepted it, so every flag and choice exists
+    on this engine; the configuration has still not booted.
 guide:
   hardware: Two arm64 GB10 nodes, one physical integrated GPU per node, with a working RoCE secondary network and at least 130 GiB free model storage per node for the 95.17 GiB checkpoint.
   fixed_tuning: TP=2, MTP depth 3, 0.66 GPU memory utilization, a 983,040-token maximum context from a 4x YaRN override, eight sequences, 8,192 batched tokens, decode-aware prefill scheduling, FP8 KV cache, full and piecewise CUDA graphs capped at a 32-token capture size, disk PLE through the b12x loader with a 4 GB host row pool and prefetch, and b12x autotuning on.

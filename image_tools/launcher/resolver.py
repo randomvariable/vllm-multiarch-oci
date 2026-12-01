@@ -531,6 +531,18 @@ def installed_upstream_vllm() -> bool:
     return source is not None and "gdn_decode_kernel" not in source
 
 
+def option_specs(root: Path) -> dict:
+    """The runtime's managed options plus the ones this repository adds.
+
+    Every vLLM lineage takes --model-loader-extra-config, but the LIL runtime
+    does not manage it. Declaring it lets a recipe carry loader settings (the
+    b12x loader's read_mode, say) so its published command includes them.
+    """
+    specs = read_yaml(root / "options.yaml")
+    specs.setdefault("model-loader-extra-config", {"type": "object", "env": []})
+    return specs
+
+
 def installed_engine_fields() -> frozenset[str]:
     """Option names the installed vLLM's EngineArgs declares, dashed.
 
@@ -541,9 +553,16 @@ def installed_engine_fields() -> frozenset[str]:
     source = installed_source("vllm", "engine/arg_utils.py")
     if source is None:
         return frozenset()
+    # Only the EngineArgs class body declares fields; at module level a
+    # four-space `name:` is a block statement (try:, else:) or a local annotation.
+    body = re.search(
+        r"^class EngineArgs\b[^\n]*\n(.*?)(?=^\S)", source + "\nEOF", re.MULTILINE | re.DOTALL
+    )
+    if body is None:
+        return frozenset()
     return frozenset(
         name.replace("_", "-")
-        for name in re.findall(r"^    ([a-z][a-z0-9_]*):", source, re.MULTILINE)
+        for name in re.findall(r"^    ([a-z][a-z0-9_]*):", body.group(1), re.MULTILINE)
     )
 
 
@@ -1447,7 +1466,7 @@ def resolve(
     recipe_name, recipe_options, recipe_environment, recipe_source = _recipe(
         recipe_layer
     )
-    specs = read_yaml(root / "options.yaml")
+    specs = option_specs(root)
     upstream_vllm = installed_upstream_vllm()
     native_options = installed_engine_fields() if upstream_vllm else frozenset()
     if upstream_vllm:

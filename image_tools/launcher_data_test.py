@@ -135,11 +135,10 @@ NATIVE_ARGS: dict[str, list[str]] = {
         "--kernel-config",
         '{"enable_flashinfer_autotune": false, "linear_backend": "b12x"}',
     ],
-    # The single-node deployment reads its checkpoint with the b12x loader in
-    # bounce mode, which runtime/options.yaml does not manage (the GitOps
-    # repository, src/rv/k8s/clusters/home/llm-d/rtx6000-qwen38-flash-next.yaml).
+    # The single-node deployment (the GitOps repository,
+    # src/rv/k8s/clusters/home/llm-d/rtx6000-qwen38-flash-next.yaml); its
+    # bounce read mode is a recipe option.
     "qwen38-flash-next-rtx6000-tp1": [
-        "--model-loader-extra-config", '{"read_mode":"bounce"}',
         "--disable-access-log-for-endpoints", "/metrics",
     ],
     # The four-node DCP group (the GitOps repository,
@@ -597,7 +596,16 @@ class UpstreamEngineTest(LauncherDataBase):
                 self.assertEqual({k: engram[k] for k in expected}, expected)
 
     def test_engine_field_probe_reads_engine_args(self) -> None:
-        source = "class EngineArgs:\n    prefill_policy: str = 'x'\n    max_num_seqs: int = 1\n"
+        # Four-space `name:` lines outside EngineArgs (module-level try/else,
+        # another class's fields) are not engine options.
+        source = (
+            "try:\n    import x\nexcept ImportError:\n    pass\nelse:\n    y = 1\n"
+            "class Other:\n    gdn_decode_kernel: str = 'b12x'\n"
+            "@dataclass\nclass EngineArgs:\n    prefill_policy: str = 'x'\n\n"
+            "    max_num_seqs: int = 1\n\n    def method(self):\n        try:\n"
+            "            pass\n        finally:\n            pass\n"
+            "def helper():\n    type_hints: dict = {}\n"
+        )
         with mock.patch.object(resolver, "installed_source", return_value=source):
             self.assertEqual(resolver.installed_engine_fields(),
                              frozenset({"prefill-policy", "max-num-seqs"}))
@@ -644,7 +652,7 @@ class RecipePolicyTest(LauncherDataBase):
         return settings, environment
 
     def test_no_recipe_duplicates_a_policy_layer(self) -> None:
-        specs = resolver.read_yaml(self.root / "options.yaml")
+        specs = resolver.option_specs(self.root)
         for name in RECIPES:
             recipe = self.recipe(name)
             settings, environment = self.policy_layers(recipe)
@@ -684,7 +692,7 @@ class RecipePolicyTest(LauncherDataBase):
 
     def test_no_recipe_carries_an_unmanaged_setting(self) -> None:
         """options keys the resolver would refuse would fail the launch, not this test."""
-        specs = resolver.read_yaml(self.root / "options.yaml")
+        specs = resolver.option_specs(self.root)
         for name in RECIPES:
             for key in self.recipe(name).options:
                 with self.subTest(recipe=name, option=key):

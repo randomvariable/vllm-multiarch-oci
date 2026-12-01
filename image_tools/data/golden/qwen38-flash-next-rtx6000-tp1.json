@@ -54,6 +54,8 @@
     "data",
     "--mm-processor-cache-gb",
     "0.0",
+    "--model-loader-extra-config",
+    "{\"read_mode\":\"bounce\"}",
     "--moe-backend",
     "b12x",
     "--pipeline-parallel-size",
@@ -78,8 +80,6 @@
     "1",
     "--tool-call-parser",
     "qwen3_xml",
-    "--model-loader-extra-config",
-    "{\"read_mode\":\"bounce\"}",
     "--disable-access-log-for-endpoints",
     "/metrics"
   ],
@@ -658,6 +658,12 @@
     "model": {
       "source": "recipe:qwen38-flash-next-rtx6000-tp1",
       "value": "/models/qwen38-flash-next-rtx6000"
+    },
+    "model-loader-extra-config": {
+      "source": "recipe:qwen38-flash-next-rtx6000-tp1",
+      "value": {
+        "read_mode": "bounce"
+      }
     },
     "moe-backend": {
       "source": "model:qwen38-flash-next",

@@ -362,6 +362,9 @@ validation:
     deepseek_v41 manifest family. The window is kept at 1,048,576 tokens because
     DCP shards the KV across four ranks; whether it still fits after this image's
     post-warmup KV sizing is unmeasured.
+    On 2026-12-01 this recipe's resolved command was parsed by the pr-66 vLLM's
+    own CLI parser and EngineArgs accepted it, so every flag and choice exists
+    on this engine; the configuration has still not booted.
 guide:
   hardware: Four arm64 GB10 nodes, one physical integrated GPU per node, with a working RoCE secondary network and at least 560 GiB free model storage per node for the 461.6 GiB container.
   fixed_tuning: TP=4 with decode context parallelism 4, DSpark speculative decoding with three draft tokens and adaptive verification, 0.68 GPU memory utilization, a 1,048,576-token maximum context, 16 sequences, a 32-token CUDA graph capture cap, disk Engram tables through a 1 GB host row pool, and RoCEnante DCP collectives.

@@ -3123,6 +3123,11 @@
       }
     },
     "qwen38-flash-next-rtx6000-tp1": {
+      "model-loader-extra-config": {
+        "group": "model",
+        "summary": "Loader settings; here the b12x loader reads through a host bounce buffer.",
+        "why": "The b12x loader's read_mode=auto picks GPUDirect Storage when the GPU lacks host page tables, which a discrete RTX PRO 6000 does, and cuFile then cannot register the checkpoint (cuFile error 5027 on the first scale read). read_mode bounce stages reads through page-locked host memory, so the loader works without GPUDirect Storage."
+      },
       "HOME": {
         "group": "runtime",
         "summary": "The home directory components derive cache paths from.",
